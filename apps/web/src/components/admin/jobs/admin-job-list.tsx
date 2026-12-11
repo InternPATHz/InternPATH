@@ -43,6 +43,15 @@ export function AdminJobList() {
   const [query, setQuery] = useState<Query>({ ...emptyFilters, page: 1 });
   const [response, setResponse] = useState<Response | null>(null);
 
+  // ลิงก์ "ดูประกาศของบริษัทนี้" จากหน้าบริษัท/ธง ส่ง ?company_id= มา (static export — อ่านจาก URL ตอน mount)
+  useEffect(() => {
+    const companyId = new URLSearchParams(window.location.search).get('company_id');
+    if (companyId) {
+      setFilters((current) => ({ ...current, company_id: companyId }));
+      setQuery((current) => ({ ...current, company_id: companyId, page: 1 }));
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams({ page: String(query.page), page_size: String(PAGE_SIZE) });
@@ -169,7 +178,7 @@ export function AdminJobList() {
               </thead>
               <tbody>
                 {result.data.map((job) => (
-                  <JobRow key={job.id} job={job} />
+                  <JobRow key={job.id} job={job} onChanged={() => setQuery({ ...query })} />
                 ))}
               </tbody>
             </table>
@@ -208,7 +217,47 @@ export function AdminJobList() {
   );
 }
 
-function JobRow({ job }: { job: AdminJobItem }) {
+/** สถานะที่ Admin ลบได้ (Job `POST /admin/jobs/{id}/actions/remove`) — ประกาศที่ถูกรายงานให้ตัดสินในคิวรายงาน */
+const REMOVABLE = ['PUBLISHED', 'PENDING_REVIEW', 'CLOSED'];
+
+/**
+ * ลบประกาศที่ไม่เหมาะสม — trust model: ไม่มีการระงับบริษัท Admin จำกัดความเสียหายด้วยธง UNDER_REVIEW + ลบประกาศรายตัว
+ * ใบสมัครก่อนอาจารย์อนุมัติถูกยกเลิก (คืนโควตา) ส่วนที่อนุมัติแล้วติดธงให้อาจารย์ตัดสิน
+ */
+function RemoveJob({ job, onChanged }: { job: AdminJobItem; onChanged: () => void }) {
+  const { request } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!REMOVABLE.includes(job.status) || job.report_queue_item_id) return null;
+  async function submit() {
+    if (!reason.trim()) { setError('กรุณาระบุเหตุผล (บริษัทจะเห็นเหตุผลนี้)'); return; }
+    if (!window.confirm(`ลบประกาศ "${job.job_title ?? job.id}"? ย้อนกลับไม่ได้ — ใบสมัครที่อาจารย์ยังไม่อนุมัติจะถูกยกเลิก`)) return;
+    setBusy(true); setError('');
+    try {
+      await request(`/admin/jobs/${encodeURIComponent(job.id)}/actions/remove`, { method: 'POST', body: { reason: reason.trim() } });
+      onChanged();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'ลบประกาศไม่สำเร็จ'); }
+    finally { setBusy(false); }
+  }
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-1 block text-sm font-medium text-danger-text hover:underline">ลบประกาศนี้</button>;
+  return (
+    <div className="mt-2 max-w-xs space-y-2">
+      <label className="block text-xs font-medium">เหตุผลที่ลบ (บริษัทเห็น)
+        <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={2}
+          className="mt-1 w-full rounded-lg border border-border px-2 py-1.5 text-sm font-normal" />
+      </label>
+      {error && <p role="alert" className="text-xs text-danger-text">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={() => void submit()} className="rounded-lg bg-danger px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">{busy ? 'กำลังลบ…' : 'ยืนยันลบ'}</button>
+        <button type="button" disabled={busy} onClick={() => { setOpen(false); setError(''); }} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</button>
+      </div>
+    </div>
+  );
+}
+
+function JobRow({ job, onChanged }: { job: AdminJobItem; onChanged: () => void }) {
   const status = statusView(JOB_STATUS, job.status);
   const category = CATEGORIES.find((item) => item.id === job.category)?.label;
   const hasDetails = job.contact_notes || job.admin_reason || job.suspended_from_status;
@@ -265,6 +314,7 @@ function JobRow({ job }: { job: AdminJobItem }) {
             เปิดคิวรายงาน
           </Link>
         )}
+        <RemoveJob job={job} onChanged={onChanged} />
         {hasDetails && (
           <details className="mt-1">
             <summary className="cursor-pointer text-sm text-ink-soft">ดูรายละเอียด</summary>
@@ -277,7 +327,7 @@ function JobRow({ job }: { job: AdminJobItem }) {
               )}
               {job.admin_reason && (
                 <div>
-                  <dt className="font-semibold">เหตุผลที่ปฏิเสธ</dt>
+                  <dt className="font-semibold">{job.status === 'REMOVED' ? 'เหตุผลที่ลบ' : 'เหตุผลที่ปฏิเสธ'}</dt>
                   <dd>{job.admin_reason}</dd>
                 </div>
               )}

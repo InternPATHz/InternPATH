@@ -199,6 +199,34 @@ export class CertificatesService {
     return { url, expires_at: new Date(Date.now() + ttl * 1000).toISOString() };
   }
 
+  // ---------- อาจารย์ที่ปรึกษา ----------
+
+  /**
+   * `GET /advisor/applications/{id}/certificate` — อาจารย์ของใบสมัคร (ปัจจุบัน) เห็นใบรับรองที่บริษัทออกให้นักศึกษา
+   * (ผู้ใช้สั่งหลังนำเสนอ 2026-12-11: ใบรับรองไม่ต้องอยู่หน้า Admin แต่นักศึกษาและอาจารย์ต้องเห็น)
+   * ไม่ใช่อาจารย์ของใบ / ไม่มีใบสมัคร / ยังไม่ออกใบ ⇒ 404 รูปแบบเดียวกัน (ไม่บอกว่ามีอยู่) • รวมใบที่ถูกเพิกถอนเพื่อให้เห็นสถานะ
+   */
+  async findForAdvisor(user: JwtClaims, applicationId: string): Promise<CertificateItem> {
+    return toCertificateItem(await this.advisorCertificate(user, applicationId));
+  }
+
+  /** `GET /advisor/applications/{id}/certificate/download` — Signed URL แบบเดียวกับนักศึกษา • ถูกเพิกถอน ⇒ 409 `CERTIFICATE_REVOKED` */
+  async downloadForAdvisor(user: JwtClaims, applicationId: string): Promise<CertificateDownloadResponse> {
+    const cert = await this.advisorCertificate(user, applicationId);
+    if (cert.status !== 'VALID') throw stateConflict('CERTIFICATE_REVOKED');
+    const ttl = await this.config.getNumber('SIGNED_URL_EXPIRES_SECONDS');
+    const url = await this.storage.getSignedDownloadUrl(cert.pdfObjectKey, ttl);
+    return { url, expires_at: new Date(Date.now() + ttl * 1000).toISOString() };
+  }
+
+  private async advisorCertificate(user: JwtClaims, applicationId: string): Promise<Certificate> {
+    const cert = await this.db.certificate.findFirst({
+      where: { applicationId, application: { advisorUserId: user.sub } },
+    });
+    if (!cert) throw certificateNotFound();
+    return cert;
+  }
+
   // ---------- เพิกถอน ----------
 
   /**

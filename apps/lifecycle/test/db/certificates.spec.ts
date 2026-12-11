@@ -420,6 +420,37 @@ describe('Lifecycle 1.7 — E-Certificate (HTTP + Postgres จริง)', funct
     });
   });
 
+  describe('อาจารย์ GET /advisor/applications/{id}/certificate และ download (ผู้ใช้สั่ง 2026-12-11)', () => {
+    const advisor = randomUUID();
+    const asAdvisor = (sub = advisor) => bearer({ role: 'ADVISOR', sub });
+
+    it('อาจารย์ของใบสมัครเห็นใบ + ดาวน์โหลด Signed URL; อาจารย์อื่น/ยังไม่ออกใบ ⇒ 404; Role อื่น ⇒ 403', async () => {
+      const row = await seedEvaluated('EVALUATED_PASS', 60, 'PASS', { advisorUserId: advisor });
+      await http().get(`/v1/advisor/applications/${row.id}/certificate`).set('Authorization', asAdvisor()).expect(404);
+      const certificate = (await issue(row.id).expect(201)).body as { id: string; certificate_code: string };
+
+      const seen = await http().get(`/v1/advisor/applications/${row.id}/certificate`).set('Authorization', asAdvisor()).expect(200);
+      expect(seen.body).to.include({ id: certificate.id, certificate_code: certificate.certificate_code, status: 'VALID' });
+      const res = await http().get(`/v1/advisor/applications/${row.id}/certificate/download`).set('Authorization', asAdvisor()).expect(200);
+      const cert = await prisma.certificate.findUniqueOrThrow({ where: { id: certificate.id } });
+      expect(res.body.url).to.include(cert.pdfObjectKey);
+
+      await http().get(`/v1/advisor/applications/${row.id}/certificate`).set('Authorization', asAdvisor(randomUUID())).expect(404);
+      await http().get(`/v1/advisor/applications/${row.id}/certificate/download`).set('Authorization', asAdvisor(randomUUID())).expect(404);
+      await http().get(`/v1/advisor/applications/${row.id}/certificate`).set('Authorization', asStudent()).expect(403);
+    });
+
+    it('ใบที่ถูกเพิกถอน ⇒ อาจารย์เห็นสถานะ REVOKED แต่ดาวน์โหลดไม่ได้ 409 CERTIFICATE_REVOKED', async () => {
+      const row = await seedEvaluated('EVALUATED_PASS', 60, 'PASS', { advisorUserId: advisor });
+      const certificate = (await issue(row.id).expect(201)).body as { id: string };
+      await revokeHr(certificate.id).expect(200);
+      const seen = await http().get(`/v1/advisor/applications/${row.id}/certificate`).set('Authorization', asAdvisor()).expect(200);
+      expect(seen.body.status).to.equal('REVOKED');
+      const res = await http().get(`/v1/advisor/applications/${row.id}/certificate/download`).set('Authorization', asAdvisor()).expect(409);
+      expect(res.body.error.details[0].issue).to.equal('CERTIFICATE_REVOKED');
+    });
+  });
+
   // ------------------------------------------------------------------
   describe('เพิกถอน (UAT-23)', () => {
     it('HR Member นอกสายงานของประกาศ ⇒ 403 FORBIDDEN_CATEGORY ใบยัง VALID; ในสายงานเพิกถอนได้ (PM ตัดสิน 2026-11-21)', async () => {

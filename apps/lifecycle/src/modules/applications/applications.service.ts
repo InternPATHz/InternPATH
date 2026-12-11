@@ -24,7 +24,10 @@ import { alreadyApplied, applicationNotFound, mapApplicationUniqueViolation } fr
 import { ReapplyPolicy } from '../../state-machine/reapply-policy';
 import { StatusHistoryWriter, type Actor } from '../../state-machine/status-history.writer';
 import { INACTIVE_STATUSES, type UserTrigger } from '../../state-machine/transition-table';
-import { loadSnapshotNames, toStudentDetail, toStudentItem } from './application-view';
+import { LifecycleConfigService } from '../../config/lifecycle-config.service';
+import { loadSlaConfig } from '../../jobs/sla-rules';
+import { loadDisputeContext } from '../../state-machine/application-transition.service';
+import { expiryOf, loadSnapshotNames, toStudentDetail, toStudentItem } from './application-view';
 import type { CreateApplicationDto } from './applications.dto';
 import {
   assertJobOpen,
@@ -57,6 +60,7 @@ export class ApplicationsService {
     private readonly reapply: ReapplyPolicy,
     private readonly history: StatusHistoryWriter,
     private readonly outbox: OutboxWriter,
+    private readonly config: LifecycleConfigService,
   ) {}
 
   // ---------- POST /applications ----------
@@ -170,22 +174,41 @@ export class ApplicationsService {
       }),
       this.db.application.count({ where }),
     ]);
-    const names = await loadSnapshotNames(this.db, rows);
-    return { data: rows.map((row) => toStudentItem(row, names)), meta: { page, page_size: pageSize, total } };
+    const [names, sla] = await Promise.all([loadSnapshotNames(this.db, rows), loadSlaConfig(this.config)]);
+    return {
+      data: rows.map((row) => ({ ...toStudentItem(row, names), ...expiryOf(row, sla) })),
+      meta: { page, page_size: pageSize, total },
+    };
   }
 
   /** GET /me/applications/{id} — Timeline จาก `status_history` + `available_actions[]` ของนักศึกษา */
   async detail(studentUserId: string, applicationId: string, now = new Date()): Promise<StudentApplicationDetail> {
     const app = await this.ownApplication(studentUserId, applicationId);
-    const [names, history, actions] = await Promise.all([
+    const [names, history, actions, sla] = await Promise.all([
       loadSnapshotNames(this.db, [app]),
       this.db.statusHistory.findMany({
         where: { entity: 'APPLICATION', entityId: app.id },
         orderBy: { occurredAt: 'asc' },
       }),
       this.stateMachine.availableActions(app, 'STUDENT', now),
+      loadSlaConfig(this.config),
     ]);
-    return toStudentDetail(app, names, history, actions.available_actions);
+    return {
+      ...toStudentDetail(app, names, history, actions.available_actions),
+      ...expiryOf(app, sla),
+      ...(await this.disputeDeadline(app, actions.available_actions)),
+    };
+  }
+
+  /** ปุ่มโต้แย้งยังกดได้ ⇒ บอกเวลาที่ช่วงโต้แย้งปิด (เงื่อนไขเดียวกับ Guard ของ `dispute-fail` — ผลประเมินล่าสุด + `DISPUTE_WINDOW_DAYS`) */
+  private async disputeDeadline(app: Application, actions: readonly string[]): Promise<{ dispute_deadline?: string }> {
+    if (!actions.includes('dispute-fail')) return {};
+    const [ctx, days] = await Promise.all([
+      loadDisputeContext(this.db, app.id),
+      this.config.getNumber('DISPUTE_WINDOW_DAYS'),
+    ]);
+    if (!ctx.lastEvaluatedAt) return {};
+    return { dispute_deadline: new Date(ctx.lastEvaluatedAt.getTime() + days * 86_400_000).toISOString() };
   }
 
   /** GET /me/application-eligibility — เหตุผลเดียวกับ Guard ของ `POST /applications` ฝั่งนักศึกษา (ไม่ขึ้นกับประกาศ) */

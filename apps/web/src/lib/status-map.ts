@@ -45,7 +45,7 @@ export const JOB_STATUS: StatusMap = {
   AUTO_REJECTED: { label: 'ไม่ผ่านการตรวจ', tone: 'danger', icon: CircleX },
   ADMIN_REJECTED: { label: 'ไม่ผ่านการตรวจ', tone: 'danger', icon: CircleX },
   SUSPENDED: { label: 'ถูกระงับ', tone: 'danger', icon: CircleX },
-  REMOVED: { label: 'ปิดแล้ว', tone: 'neutral', icon: Clock5 },
+  REMOVED: { label: 'ถูกลบโดยผู้ดูแลระบบ', tone: 'danger', icon: CircleX },
   CLOSED: { label: 'ปิดแล้ว', tone: 'neutral', icon: Clock5 },
 };
 

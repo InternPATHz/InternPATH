@@ -446,6 +446,22 @@ describe('Lifecycle 1.4 — ใบสมัครฝั่งนักศึก�
       expect(detail.body.available_actions).to.have.members(['confirm-offer', 'decline-offer']);
       expect(detail.body).to.include({ start_date: '2027-01-04', end_date: '2027-03-04' });
     });
+
+    it('expires_at: PENDING/HR_ACCEPTED มีเวลาหมดอายุ (SLA 14/5 วัน + เวลา Freeze สะสม) • frozen/สถานะไม่มีหมดอายุ ⇒ ไม่มีฟิลด์', async () => {
+      const changedAt = new Date('2026-12-01T03:00:00.000Z'); // 10:00 น. เวลาไทย
+      const pending = await seed('PENDING', { jobId: randomUUID(), statusChangedAt: changedAt });
+      const offer = await seed('HR_ACCEPTED', { statusChangedAt: changedAt, slaPausedSeconds: 86_400, startDate: new Date('2027-01-04'), endDate: new Date('2027-03-04') });
+      const frozen = await seed('PENDING', { jobId: randomUUID(), statusChangedAt: changedAt, frozen: true });
+      const training = await seed('IN_PROGRESS', { jobId: randomUUID(), actualStartDate: new Date('2026-11-01') });
+      const get = async (id: string) => (await http().get(`/v1/me/applications/${id}`).set('Authorization', asStudent()).expect(200)).body;
+      // หมดอายุ = เที่ยงคืนเวลาไทยของวันที่ (วันฐาน + N) = 17:00 UTC ของวันก่อนหน้า; HR_ACCEPTED ถูก Freeze สะสม 1 วัน ⇒ เลื่อน 1 วัน
+      expect((await get(pending.id)).expires_at).to.equal('2026-12-14T17:00:00.000Z');
+      expect((await get(offer.id)).expires_at).to.equal('2026-12-06T17:00:00.000Z');
+      expect(await get(frozen.id)).to.not.have.property('expires_at');
+      expect(await get(training.id)).to.not.have.property('expires_at');
+      const list = await http().get('/v1/me/applications?page_size=100').set('Authorization', asStudent()).expect(200);
+      expect(list.body.data.find((x: { id: string }) => x.id === pending.id).expires_at).to.equal('2026-12-14T17:00:00.000Z');
+    });
   });
 
   // ------------------------------------------------------------------
@@ -538,8 +554,12 @@ describe('Lifecycle 1.4 — ใบสมัครฝั่งนักศึก�
         data: { applicationId: row.id, round: 1, result: 'FAIL', reason: 'ขาดงานบ่อย', evaluatedBy: randomUUID(), evaluatedAt: new Date(Date.now() - 2 * DAY_MS) },
       });
       const statement = 'มีใบรับรองแพทย์ทุกวันที่ขาด';
+      const before = await http().get(`/v1/me/applications/${row.id}`).set('Authorization', asStudent()).expect(200);
+      expect(before.body.available_actions).to.include('dispute-fail');
+      expect(Date.parse(before.body.dispute_deadline)).to.be.closeTo(Date.now() + 5 * DAY_MS, 60_000);
       const res = await action(row.id, 'dispute-fail', { statement }).expect(200);
       expect(res.body.status).to.equal('FAIL_DISPUTED');
+      expect(res.body).to.not.have.property('dispute_deadline');
 
       const disputes = await prisma.failDispute.findMany({ where: { applicationId: row.id } });
       expect(disputes).to.have.length(1);

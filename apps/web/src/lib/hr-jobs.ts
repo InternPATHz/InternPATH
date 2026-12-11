@@ -17,6 +17,8 @@ export interface HrJobsApi {
   submit(id: string): Promise<HrJobObject>;
   close(id: string): Promise<HrJobObject>;
   reopen(id: string): Promise<HrJobObject>;
+  /** `PUT /hr/jobs/{id}/featured` — ต้องเป็น PUBLISHED และบริษัทมีสิทธิ์ `featured_enabled` */
+  setFeatured(id: string, enabled: boolean): Promise<HrJobDetail>;
   /** Tag ทักษะที่เลือกได้ (`GET /tags` — Public) */
   tags(): Promise<JobTag[]>;
 }
@@ -67,6 +69,7 @@ export function hrJobsApi(request: AuthRequest): HrJobsApi {
     submit: (id) => request<HrJobObject>(`${base(id)}/actions/submit`, { method: 'POST' }),
     close: (id) => request<HrJobObject>(`${base(id)}/actions/close`, { method: 'POST' }),
     reopen: (id) => request<HrJobObject>(`${base(id)}/actions/reopen`, { method: 'POST' }),
+    setFeatured: (id, enabled) => request<HrJobDetail>(`${base(id)}/featured`, { method: 'PUT', body: { enabled } }),
     tags: async () => {
       const tags: JobTag[] = [];
       let page = 1;

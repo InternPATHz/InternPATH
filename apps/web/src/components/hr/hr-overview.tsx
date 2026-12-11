@@ -4,61 +4,28 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { UserMeResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
-import { QueueTotal, type QueueMetric } from '@/components/dashboard/queue-total';
+import { BarChart, DonutChart, type ChartItem } from '@/components/dashboard/charts';
 import { CATEGORIES } from '@/lib/categories';
 import { Avatar } from '@/components/ui/avatar';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { COMPANY_STATUS } from '@/lib/status-map';
 
-const groups: { title: string; metrics: QueueMetric[] }[] = [
-  {
-    title: 'งานที่รอดำเนินการ',
-    metrics: [
-      {
-        title: 'ใบสมัครรอพิจารณา',
-        linkLabel: 'เปิดคิวผู้สมัคร',
-        tone: 'info',
-        paths: ['/hr/applications?status=PENDING'],
-        href: '/hr/applicants?status=PENDING',
-      },
-      {
-        title: 'รอยืนยันเริ่มงาน',
-        linkLabel: 'ดูรายการรอเริ่มงาน',
-        paths: ['/hr/applications?status=ADVISOR_APPROVED'],
-        href: '/hr/applicants?status=ADVISOR_APPROVED',
-      },
-      {
-        title: 'ประกาศถูกตีกลับ',
-        linkLabel: 'ดูประกาศที่ถูกตีกลับ',
-        tone: 'danger',
-        paths: ['/hr/jobs?status=ADMIN_REJECTED'],
-        href: '/hr/jobs?status=ADMIN_REJECTED',
-      },
-    ],
-  },
-  {
-    title: 'ประกาศและการฝึกงาน',
-    metrics: [
-      {
-        title: 'ประกาศที่เปิดรับ',
-        linkLabel: 'ดูประกาศที่เผยแพร่',
-        paths: ['/hr/jobs?status=PUBLISHED'],
-        href: '/hr/jobs?status=PUBLISHED',
-      },
-      {
-        title: 'ประกาศร่าง',
-        linkLabel: 'ดูร่างประกาศ',
-        paths: ['/hr/jobs?status=DRAFT'],
-        href: '/hr/jobs?status=DRAFT',
-      },
-      {
-        title: 'ใบสมัครที่อยู่ระหว่างฝึก',
-        linkLabel: 'ดูใบสมัครที่กำลังฝึก',
-        paths: ['/hr/applications?status=IN_PROGRESS'],
-        href: '/hr/applicants?status=IN_PROGRESS',
-      },
-    ],
-  },
+/** ใบสมัครแยกตามขั้นตอน (โดนัท) — แต่ละส่วนกดไปคิวผู้สมัครของสถานะนั้น */
+const applicationStages: ChartItem[] = [
+  { label: 'รอพิจารณา', paths: ['/hr/applications?status=PENDING'], href: '/hr/applicants?status=PENDING' },
+  { label: 'ส่งข้อเสนอแล้ว รอนักศึกษา', paths: ['/hr/applications?status=HR_ACCEPTED'], href: '/hr/applicants?status=HR_ACCEPTED' },
+  { label: 'รออาจารย์อนุมัติ', paths: ['/hr/applications?status=ADVISOR_PENDING'], href: '/hr/applicants?status=ADVISOR_PENDING' },
+  { label: 'รอยืนยันเริ่มงาน', paths: ['/hr/applications?status=ADVISOR_APPROVED'], href: '/hr/applicants?status=ADVISOR_APPROVED' },
+  { label: 'กำลังฝึกงาน', paths: ['/hr/applications?status=IN_PROGRESS'], href: '/hr/applicants?status=IN_PROGRESS' },
+  { label: 'ประเมินแล้ว / จบ', paths: ['/hr/applications?status=EVALUATED_PASS', '/hr/applications?status=EVALUATED_FAIL', '/hr/applications?status=COMPLETED'], href: '/hr/applicants?status=EVALUATED_PASS' },
+];
+
+/** ประกาศแยกตามสถานะ (แท่ง) */
+const jobStatuses: ChartItem[] = [
+  { label: 'เปิดรับสมัคร', paths: ['/hr/jobs?status=PUBLISHED'], href: '/hr/jobs?status=PUBLISHED' },
+  { label: 'ร่าง', paths: ['/hr/jobs?status=DRAFT'], href: '/hr/jobs?status=DRAFT' },
+  { label: 'ถูกตีกลับ', paths: ['/hr/jobs?status=ADMIN_REJECTED'], href: '/hr/jobs?status=ADMIN_REJECTED' },
+  { label: 'ปิดรับแล้ว', paths: ['/hr/jobs?status=CLOSED'], href: '/hr/jobs?status=CLOSED' },
 ];
 
 export function HrOverview() {
@@ -125,16 +92,11 @@ export function HrOverview() {
             </Link>
           </header>
         )}
-        {groups.map((group) => (
-          <section key={group.title} className="mt-5">
-            <h2 className="text-lg font-semibold">{group.title}</h2>
-            <ul className="mt-2 grid gap-3 sm:grid-cols-3">
-              {group.metrics.map((metric) => (
-                <QueueTotal key={metric.href} metric={metric} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <DonutChart title="ใบสมัครแยกตามขั้นตอน" subtitle="กดแต่ละรายการเพื่อเปิดคิวผู้สมัคร" items={applicationStages}
+            totalLabel="ใบสมัครทั้งหมด" emptyText="ยังไม่มีใบสมัคร" />
+          <BarChart title="ประกาศแยกตามสถานะ" subtitle="กดเพื่อดูรายการประกาศ" items={jobStatuses} highlight={['ถูกตีกลับ']} />
+        </div>
       </div>
     </main>
   );

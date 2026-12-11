@@ -15,7 +15,7 @@ import { QuotaService, collectQuotaEffects } from '../state-machine/quota.servic
 import { SYSTEM_ACTOR } from '../state-machine/status-history.writer';
 import {
   EXPIRE_LOG_TYPE,
-  SLA_CONFIG_KEYS,
+  loadSlaConfig,
   SLA_STATUSES,
   bangkokStartOfDay,
   decideSla,
@@ -64,8 +64,7 @@ export class SlaSchedulerService {
   ) {}
 
   async loadConfig(): Promise<SlaConfig> {
-    const values = await Promise.all(SLA_CONFIG_KEYS.map((key) => this.config.getNumber(key)));
-    return Object.fromEntries(SLA_CONFIG_KEYS.map((key, i) => [key, values[i]])) as SlaConfig;
+    return loadSlaConfig(this.config);
   }
 
   /** รัน 1 รอบ — ใบที่ล้มไม่หยุดใบอื่น */

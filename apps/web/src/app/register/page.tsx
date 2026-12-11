@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Building2, GraduationCap, Mail } from 'lucide-react';
 import type { RegisterCompanyRequest } from '@internpath/contracts';
 import { ActionButton, AuthShell, Field, NewPasswordFields, Notice } from '@/auth/ui';
-import { apiRequest } from '@/lib/api';
+import { ApiError, apiRequest } from '@/lib/api';
 
 // นักศึกษาไม่สมัครเอง — อาจารย์ที่ปรึกษาสร้างบัญชีและส่งลิงก์ตั้งรหัสผ่านทางอีเมล (ปรับ Requirement 2026-11-21)
 type Role = 'advisor' | 'company';
@@ -53,7 +53,9 @@ export default function RegisterPage() {
       }
       setRegisteredEmail(email);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'สมัครสมาชิกไม่สำเร็จ');
+      setError(cause instanceof ApiError && cause.status === 429
+        ? 'สมัครด้วยอีเมลนี้หรือจากเครือข่ายนี้หลายครั้งเกินไป กรุณารอสักครู่ (ไม่เกิน 1 ชั่วโมง) แล้วลองใหม่ — การกรอกข้อมูลผิดจะไม่ถูกนับ'
+        : cause instanceof Error ? cause.message : 'สมัครสมาชิกไม่สำเร็จ');
     } finally { setBusy(false); }
   }
 

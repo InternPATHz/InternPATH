@@ -66,6 +66,24 @@ export class MyCertificatesController {
   }
 }
 
+/** api-contract §7.5 — อาจารย์ที่ปรึกษาเห็น/ดาวน์โหลดใบรับรองของนักศึกษาในความดูแล (เฉพาะใบสมัครที่ตนเป็นอาจารย์) */
+@Controller('advisor/applications')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADVISOR')
+export class AdvisorCertificatesController {
+  constructor(private readonly service: CertificatesService) {}
+
+  @Get(':id/certificate')
+  find(@CurrentUser() user: JwtClaims, @Param('id', ParseUUIDPipe) id: string): Promise<CertificateItem> {
+    return this.service.findForAdvisor(user, id);
+  }
+
+  @Get(':id/certificate/download')
+  download(@CurrentUser() user: JwtClaims, @Param('id', ParseUUIDPipe) id: string): Promise<CertificateDownloadResponse> {
+    return this.service.downloadForAdvisor(user, id);
+  }
+}
+
 /** api-contract §7.7 — Admin ค้นใบจากรหัสบนใบ แล้วเพิกถอนใบใดก็ได้ + `admin_audit_log` */
 @Controller('admin/lifecycle/certificates')
 @UseGuards(JwtAuthGuard, RolesGuard)

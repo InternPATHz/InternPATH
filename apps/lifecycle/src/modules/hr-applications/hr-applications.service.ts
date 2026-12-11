@@ -23,7 +23,8 @@ import { bangkokToday, daysBetween, toDateOnly } from '../../state-machine/dates
 import { applicationNotFound, validationFailed } from '../../state-machine/errors';
 import { startWarning } from '../../state-machine/guards';
 import type { Actor } from '../../state-machine/status-history.writer';
-import { loadSnapshotNames, toHrDetail, toHrItem } from '../applications/application-view';
+import { loadSlaConfig } from '../../jobs/sla-rules';
+import { expiryOf, loadSnapshotNames, toHrDetail, toHrItem } from '../applications/application-view';
 import { checkCertificateIssuable, effectiveMinActualDays } from '../certificates/certificate-rules';
 import type { HrAcceptDto, HrApplicationsQueryDto, HrEvaluateDto, HrStartDto, HrTerminateDto } from './hr-applications.dto';
 
@@ -85,12 +86,13 @@ export class HrApplicationsService {
     ]);
     // ชื่อนักศึกษาดึงสดจาก Identity แบบ Batch (ไม่เก็บ) **เฉพาะคนที่ให้ Consent กับบริษัทนี้** (README §5.11 — ผู้ใช้ตัดสิน 18 พ.ย.)
     // ไม่มี Consent / Identity ล่ม ⇒ ส่งรายการต่อโดยไม่มี `student_name` (PM ขอ 2026-11-18)
-    const [names, studentNames] = await Promise.all([
+    const [names, studentNames, sla] = await Promise.all([
       loadSnapshotNames(this.db, rows),
       this.consentedNames(companyId, rows.map((r) => r.studentUserId), correlationId),
+      loadSlaConfig(this.config),
     ]);
     return {
-      data: rows.map((row) => toHrItem(row, names, studentNames.get(row.studentUserId))),
+      data: rows.map((row) => ({ ...toHrItem(row, names, studentNames.get(row.studentUserId)), ...expiryOf(row, sla) })),
       meta: { page, page_size: pageSize, total },
     };
   }
@@ -106,7 +108,7 @@ export class HrApplicationsService {
     now = new Date(),
   ): Promise<HrApplicationDetail> {
     const app = await this.companyApplication(user, applicationId, correlationId);
-    const [names, actions, profile, evaluation, certificate, minDays] = await Promise.all([
+    const [names, actions, profile, evaluation, certificate, minDays, sla] = await Promise.all([
       loadSnapshotNames(this.db, [app]),
       this.stateMachine.availableActions(app, 'COMPANY_HR', now),
       this.consentedProfile(app, correlationId),
@@ -116,6 +118,7 @@ export class HrApplicationsService {
       }),
       this.db.certificate.findUnique({ where: { applicationId: app.id } }),
       this.config.getNumber('CERT_MIN_ACTUAL_DAYS'),
+      loadSlaConfig(this.config),
     ]);
     // ชื่อมาพร้อมโปรไฟล์ที่ได้ Consent เท่านั้น (ไม่มี Consent ⇒ ไม่มีชื่อ — เทสต์ 1.5)
     const studentName = profile?.full_name;
@@ -124,7 +127,7 @@ export class HrApplicationsService {
     const available = issuable
       ? { ...actions, available_actions: [...actions.available_actions, CERTIFICATE_ACTION] }
       : actions;
-    return toHrDetail(app, names, profile, available, { evaluation, certificate, studentName });
+    return { ...toHrDetail(app, names, profile, available, { evaluation, certificate, studentName }), ...expiryOf(app, sla) };
   }
 
   // ---------- Actions ----------

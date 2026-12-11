@@ -3,23 +3,32 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { QueueTotal } from '@/components/dashboard/queue-total';
+import { BarChart, DonutChart, type ChartItem } from '@/components/dashboard/charts';
 import type { AdvisorApplicationItem, Paginated, UserMeResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { PAGE_SIZE } from '@/components/advisor/advisor-ui';
 
 const students = { title: 'นักศึกษาในความดูแล', href: '/advisor/students', paths: ['/advisor-links/students'] };
-const cards = [
-  { title: 'คำขออนุมัติฝึกงาน', href: '/advisor/approvals', paths: ['/advisor/applications?status=ADVISOR_PENDING'] },
-  { title: 'นักศึกษารอตั้งรหัสผ่าน', href: '/advisor/students', paths: ['/advisor-links/students?activation=PENDING'] },
-  { title: 'คำโต้แย้งผลประเมิน', href: '/advisor/evaluations', paths: ['/advisor/disputes'] },
-  { title: 'รายงานปัญหาที่ยังเปิด', href: '/advisor/problem-reports', paths: ['/advisor/problem-reports?status=OPEN'] },
-  { title: 'รายงานพฤติกรรมจากบริษัท', href: '/advisor/conduct-reports', paths: ['/advisor/conduct-reports?status=OPEN'] },
-  { title: 'รอบันทึกผลรายวิชา', href: '/advisor/evaluations?view=pending', paths: [
+/** นักศึกษาแยกตามสถานะการฝึกงาน (โดนัท) — "ยังไม่ได้ฝึก" = ทั้งหมด − กำลังฝึก − ฝึกจบแล้ว */
+const STUDENTS_TOTAL = '/advisor-links/students';
+const trainingStatus: ChartItem[] = [
+  { label: 'กำลังฝึกงาน', paths: ['/advisor/students?training_status=IN_TRAINING'], href: '/advisor/students?training_status=IN_TRAINING' },
+  { label: 'ฝึกงานเสร็จแล้ว', paths: ['/advisor/students?training_status=COMPLETED'], href: '/advisor/students?training_status=COMPLETED' },
+  { label: 'ยังไม่ได้ฝึกงาน', paths: [], href: '/advisor/students', derive: ([total, inTraining, completed]) => total - inTraining - completed },
+];
+
+const cards: ChartItem[] = [
+  { label: 'คำขออนุมัติฝึกงาน', href: '/advisor/approvals', paths: ['/advisor/applications?status=ADVISOR_PENDING'] },
+  { label: 'นักศึกษารอตั้งรหัสผ่าน', href: '/advisor/students', paths: ['/advisor-links/students?activation=PENDING'] },
+  { label: 'คำโต้แย้งผลประเมิน', href: '/advisor/evaluations', paths: ['/advisor/disputes'] },
+  { label: 'รายงานปัญหาที่ยังเปิด', href: '/advisor/problem-reports', paths: ['/advisor/problem-reports?status=OPEN'] },
+  { label: 'รายงานพฤติกรรมจากบริษัท', href: '/advisor/conduct-reports', paths: ['/advisor/conduct-reports?status=OPEN'] },
+  { label: 'รอบันทึกผลรายวิชา', href: '/advisor/evaluations?view=pending', paths: [
     '/advisor/applications?status=EVALUATED_PASS&academic_recorded=false',
     '/advisor/applications?status=EVALUATED_FAIL&academic_recorded=false',
     '/advisor/applications?status=TERMINATED&academic_recorded=false',
   ] },
-  { title: 'กรณีบริษัทไม่ประเมิน', href: '/advisor/evaluations?status=NO_EVALUATION', paths: ['/advisor/applications?status=NO_EVALUATION&academic_recorded=false'] },
+  { label: 'กรณีบริษัทไม่ประเมิน', href: '/advisor/evaluations?status=NO_EVALUATION', paths: ['/advisor/applications?status=NO_EVALUATION&academic_recorded=false'] },
 ];
 
 export function AdvisorHome() {
@@ -101,9 +110,12 @@ export function AdvisorHome() {
           </p>
         )}
 
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((metric) => <QueueTotal key={metric.title} metric={metric} />)}
-        </ul>
+        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <DonutChart title="สถานะการฝึกงานของนักศึกษา" subtitle="กดแต่ละรายการเพื่อดูรายชื่อ" items={trainingStatus}
+            extra={[STUDENTS_TOTAL]} totalLabel="นักศึกษาทั้งหมด" emptyText="ยังไม่มีนักศึกษาในความดูแล" />
+          <BarChart title="งานที่รอดำเนินการ" subtitle="กดเพื่อเปิดหน้าที่เกี่ยวข้อง" items={cards}
+            highlight={['คำขออนุมัติฝึกงาน', 'คำโต้แย้งผลประเมิน', 'รายงานปัญหาที่ยังเปิด']} />
+        </div>
       </div>
     </main>
   );

@@ -9,6 +9,32 @@ const dateTimeFormat = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month:
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
+/** ใครต้องทำอะไรก่อนใบสมัครหมดอายุอัตโนมัติ (สถานะที่มี `expires_at` — SLA README §5.3) */
+const EXPIRY_TASK: Partial<Record<ApplicationStatus, string>> = {
+  PENDING: 'บริษัทต้องตอบใบสมัคร',
+  HR_ACCEPTED: 'นักศึกษาต้องยืนยันข้อเสนอ',
+  ADVISOR_APPROVED: 'บริษัทต้องยืนยันวันเริ่มฝึก',
+};
+
+/** เวลาหมดอายุเป็นเที่ยงคืนเวลาไทย ⇒ แสดงเป็น "ภายในวันก่อนหน้า" (อ่านง่ายกว่า "ก่อน 00:00 น."); มีเวลาที่ถูก Freeze ทบ ⇒ แสดงวันและเวลา */
+export function deadlineText(iso: string): string {
+  const at = new Date(iso);
+  const bangkokMinutes = (at.getUTCHours() * 60 + at.getUTCMinutes() + 7 * 60) % (24 * 60);
+  return bangkokMinutes === 0 ? `ภายใน ${formatDate(new Date(at.getTime() - 1).toISOString())}` : `ก่อน ${formatDateTime(iso)} น.`;
+}
+
+/** บรรทัดกำหนดเวลาของใบสมัคร ใช้ร่วมกันในหน้านักศึกษา HR และอาจารย์ */
+export function ExpiryNote({ status, expiresAt, className = 'text-sm' }: { status: ApplicationStatus; expiresAt?: string; className?: string }) {
+  const task = EXPIRY_TASK[status];
+  if (!task || !expiresAt) return null;
+  return (
+    <p className={`${className} flex items-center gap-1.5 text-warning-text`}>
+      <Clock5 aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <span>{task} {deadlineText(expiresAt)} ไม่เช่นนั้นใบสมัครจะหมดอายุอัตโนมัติ</span>
+    </p>
+  );
+}
+
 export const ACTOR_LABEL: Record<string, string> = {
   STUDENT: 'นักศึกษา', COMPANY_HR: 'บริษัท', ADVISOR: 'อาจารย์ที่ปรึกษา', PLATFORM_ADMIN: 'ผู้ดูแลระบบ', SYSTEM: 'ระบบ',
 };

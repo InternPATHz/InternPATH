@@ -1,11 +1,12 @@
 'use client';
 
 import { AlertTriangle, FileText } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import type { AdvisorApplicationItem, ResumeUrlResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { ApplicationStatusBadge, formatDate } from '@/components/student/application-ui';
+import { ApplicationStatusBadge, ExpiryNote, formatDate } from '@/components/student/application-ui';
 import { ApiError } from '@/lib/api';
 
 export const PAGE_SIZE = 20;
@@ -35,11 +36,17 @@ export function ApplicationSummary({ app }: { app: AdvisorApplicationItem }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-semibold">{app.student_name}</p>
-        <p className="text-sm text-ink-soft">{app.job_title} · {app.company_name}</p>
+        {/* ลิงก์ไปประกาศ/บริษัท — อาจารย์ตรวจได้ว่าตำแหน่งและบริษัทเป็นของจริงและตรงสายก่อนอนุมัติ */}
+        <p className="text-sm text-ink-soft">
+          <Link href={`/jobs/item?id=${encodeURIComponent(app.job_id)}`} className="hover:text-primary hover:underline">{app.job_title}</Link>
+          {' · '}
+          <Link href={`/companies/item?id=${encodeURIComponent(app.company_id)}`} className="hover:text-primary hover:underline">{app.company_name}</Link>
+        </p>
         <p className="mt-1 text-xs text-ink-soft">
           {app.start_date && app.end_date ? `ช่วงฝึก ${formatDate(app.start_date)} – ${formatDate(app.end_date)}` : `สมัครเมื่อ ${formatDate(app.created_at)}`}
         </p>
         {app.actual_start_date && <p className="mt-1 text-xs text-ink-soft">วันเริ่มฝึกจริง {formatDate(app.actual_start_date)}</p>}
+        <ExpiryNote status={app.status} expiresAt={app.expires_at} className="mt-1 text-xs" />
         <div className="mt-2 flex flex-wrap gap-2">
           {app.major_mismatch && <StatusBadge tone="warning" icon={AlertTriangle}>สาขาไม่ตรงกับประกาศ</StatusBadge>}
           {app.flagged_for_advisor && <StatusBadge tone="danger" icon={AlertTriangle}>มีธงเตือนสำหรับอาจารย์</StatusBadge>}

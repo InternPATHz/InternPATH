@@ -135,6 +135,13 @@ export function CompanyPage() {
         </div>
         <p className={`mt-2 text-sm ${company.status === 'NEED_MORE_INFO' ? 'text-white/75' : 'text-ink-soft'}`}>{STATUS_HINT[company.status] ?? ''}</p>
         {company.review_note && <p className="mt-2 text-sm"><span className="font-medium">หมายเหตุจากผู้ดูแลระบบ:</span> {company.review_note}</p>}
+        {company.status === 'VERIFIED' && (
+          <ul aria-label="ป้ายและสิทธิ์ของบริษัท" className="mt-3 flex flex-wrap gap-2 text-xs">
+            {([['University Partner', company.university_partner], ['Featured', company.featured_enabled], ['Fast-Track', company.fast_track_enabled]] as const).map(([label, on]) => (
+              <li key={label} className={`rounded-full border px-3 py-1 ${on ? 'border-primary/30 bg-primary-soft text-primary' : 'border-border text-ink-soft'}`}>{label}: {on ? 'เปิด' : 'ยังไม่เปิด'}</li>
+            ))}
+          </ul>
+        )}
         {company.status === 'NEED_MORE_INFO' && isOwner && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
           <a href="#docs-title" className="text-sm font-medium text-primary-on-dark hover:underline">ไปที่เอกสารยืนยัน ›</a>

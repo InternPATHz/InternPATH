@@ -86,7 +86,7 @@ Gateway ตรวจ JWT + Denylist + Rate Limit ก่อน forward และ�
 | POST | `/auth/password/reset` | Public | `{token, new_password}` ใช้ได้ครั้งเดียว |
 | GET | `/.well-known/jwks.json` | Public | Public Key (ถ้าเลือกใช้ JWKS — Open Decision #2) |
 
-ข้อกำหนดของ Auth รอบแรก: `POST /auth/register/advisor` รับ `{email(@ac.th), password, full_name, department, university_name, university_abbreviation, accept_privacy:true}`; รหัสผ่านของทุกบทบาทยาวอย่างน้อย 12 ตัวอักษรและเก็บแบบ Argon2id; บันทึก `PRIVACY_POLICY` consent เมื่อสมัคร. ลิงก์ยืนยันอีเมลหมดอายุใน 24 ชั่วโมง, ลิงก์รีเซ็ตรหัสผ่านหมดอายุใน 30 นาทีและใช้ได้ครั้งเดียว; Refresh Token อยู่ได้ 30 วันและหมุนทุกครั้งที่ใช้. ล็อกบัญชี 15 นาทีเมื่อรหัสผ่านผิดครบ 5 ครั้ง แต่เจ้าของบัญชีใช้ลิงก์ปลดล็อกอายุ 15 นาทีร่วมกับรหัสผ่านเพื่อเข้าสู่ระบบได้ โดยลิงก์ถูกใช้หลังตรวจ token และรหัสผ่านถูกต้องเท่านั้น และออกลิงก์ใหม่ได้เมื่อไม่มีลิงก์ที่ยังใช้ได้. `resend-verification`, `password/forgot` และ `login/unlock/request` คืน 204 แม้อีเมลไม่มีในระบบ เพื่อไม่เปิดเผยรายชื่อบัญชี; จำกัดการขอซ้ำต่อบัญชีอย่างน้อย 60 วินาที (Gateway ยังต้องจำกัดต่อ IP ตาม README §5.7). ลิงก์อีเมลสร้างจาก `WEB_BASE_URL` และส่งผ่าน SMTP ที่ตั้งค่าไว้.
+ข้อกำหนดของ Auth รอบแรก: `POST /auth/register/advisor` รับ `{email(@ac.th), password, full_name, department, university_name, university_abbreviation, accept_privacy:true}`; รหัสผ่านของทุกบทบาทยาวอย่างน้อย 8 ตัวอักษรและเก็บแบบ Argon2id; บันทึก `PRIVACY_POLICY` consent เมื่อสมัคร. ลิงก์ยืนยันอีเมลหมดอายุใน 24 ชั่วโมง, ลิงก์รีเซ็ตรหัสผ่านหมดอายุใน 30 นาทีและใช้ได้ครั้งเดียว; Refresh Token อยู่ได้ 30 วันและหมุนทุกครั้งที่ใช้. ล็อกบัญชี 15 นาทีเมื่อรหัสผ่านผิดครบ 5 ครั้ง แต่เจ้าของบัญชีใช้ลิงก์ปลดล็อกอายุ 15 นาทีร่วมกับรหัสผ่านเพื่อเข้าสู่ระบบได้ โดยลิงก์ถูกใช้หลังตรวจ token และรหัสผ่านถูกต้องเท่านั้น และออกลิงก์ใหม่ได้เมื่อไม่มีลิงก์ที่ยังใช้ได้. `resend-verification`, `password/forgot` และ `login/unlock/request` คืน 204 แม้อีเมลไม่มีในระบบ เพื่อไม่เปิดเผยรายชื่อบัญชี; จำกัดการขอซ้ำต่อบัญชีอย่างน้อย 60 วินาที (Gateway ยังต้องจำกัดต่อ IP ตาม README §5.7). ลิงก์อีเมลสร้างจาก `WEB_BASE_URL` และส่งผ่าน SMTP ที่ตั้งค่าไว้.
 
 ### 4.2 ผู้ใช้และโปรไฟล์ระบุตัวตน
 | Method | Path | Role | คำอธิบาย |
@@ -181,6 +181,7 @@ Gateway ตรวจ JWT + Denylist + Rate Limit ก่อน forward และ�
 | Method | Path | Role | คำอธิบาย |
 | :--- | :--- | :---: | :--- |
 | GET | `/admin/jobs` | AD | `?status=&company_id=&q=&page=&page_size=` → `{ data, meta }` ตาม §1 ดูประกาศทุกสถานะ รวม `DRAFT` ที่ข้อมูลไม่ครบ และทุกบริษัทโดยไม่จำกัดสถานะการยืนยัน เรียง `created_at DESC, id ASC` และนับ `meta.total` ด้วยตัวกรองเดียวกับรายการ |
+| POST | `/admin/jobs/{id}/actions/remove` | AD | `{ reason }` (1–1000 ตัวอักษร บังคับ — HR เห็นใน `admin_reason`) → 204 ลบประกาศที่ไม่เหมาะสมโดยตรง: `PUBLISHED`/`PENDING_REVIEW`/`CLOSED` ⇒ `REMOVED` ส่ง E03 (`reason_code=ADMIN_REMOVED`, `application_effect=CANCEL_PRE_APPROVAL`) • ไม่พบ 404 • สถานะอื่น 409 `issues=[JOB_NOT_REMOVABLE]` • มีรอบรายงาน `ACTIVE` 409 `REPORT_ROUND_ACTIVE` (ตัดสินในคิวรายงานแทน) — เป็นเครื่องมือของ trust model ที่ไม่มีการระงับบริษัท (README §Trust model) |
 
 `status` ใช้ค่า Job Status, `company_id` เป็น UUID v4 และ `q` ค้นข้อความบางส่วนใน `job_title` หรือ `description` โดยไม่สนตัวพิมพ์ ตัดช่องว่างหัวท้าย รับสูงสุด 200 ตัวอักษร และข้ามตัวกรองเมื่อค่าว่าง
 
@@ -256,11 +257,14 @@ Tag = ป้ายทักษะ/เทคโนโลยีของประ�
 | GET | `/advisor/applications/{id}/resume` | A | เฉพาะนักศึกษาในความดูแล |
 
 ### 7.2 ใบสมัคร — นักศึกษา
+
+**`expires_at` (ทุกบทบาท — 2026-12-11):** รายการ/รายละเอียดใบสมัครของนักศึกษา (`/me/applications`), HR (`/hr/applications`) และอาจารย์ (`/advisor/applications` + response ของ action) มี `expires_at` (ISO-8601) = เวลาที่ Scheduler จะเปลี่ยนใบเป็น `EXPIRED` ถ้ายังไม่มีใครดำเนินการ — มีเฉพาะ `PENDING` (HR ตอบ 14 วัน), `HR_ACCEPTED` (นักศึกษายืนยัน 5 วัน), `ADVISOR_APPROVED` (HR ยืนยันเริ่มงาน) ที่ไม่ `frozen`; รวมเวลาที่เคยถูก Freeze แล้ว (`sla-rules.ts` `slaExpiresAt`)
+
 | Method | Path | Role | คำอธิบาย |
 | :--- | :--- | :---: | :--- |
 | POST | `/applications` | S | `{job_id, resume_id, cover_letter?, consent:true}` — Guard: `EMAIL_NOT_VERIFIED`, `ADVISOR_NOT_LINKED`, `REAPPLY_BLOCKED`, `ALREADY_APPLIED`, งานไม่ `PUBLISHED`; Response รวม `major_mismatch` |
 | GET | `/me/applications` | S | `?status=` |
-| GET | `/me/applications/{id}` | S | รวม **timeline** จาก `status_history` + `available_actions[]` (ปุ่มที่กดได้) |
+| GET | `/me/applications/{id}` | S | รวม **timeline** จาก `status_history` + `available_actions[]` (ปุ่มที่กดได้) • `dispute_deadline` เมื่อ `dispute-fail` กดได้ = ผลประเมินล่าสุด + `DISPUTE_WINDOW_DAYS` |
 | GET | `/me/application-eligibility` | S | `{can_apply, blocked_reason}` (เช่น ผ่านวิชาแล้ว) สำหรับแสดงข้อความที่ปุ่มสมัคร |
 | POST | `/applications/{id}/actions/confirm-offer` | S | `HR_ACCEPTED`→`ADVISOR_PENDING` |
 | POST | `/applications/{id}/actions/decline-offer` | S | `HR_ACCEPTED`→`STUDENT_DECLINED` |
@@ -329,6 +333,8 @@ Tag = ป้ายทักษะ/เทคโนโลยีของประ�
 | :--- | :--- | :---: | :--- |
 | GET | `/me/certificates` | S | |
 | GET | `/me/certificates/{id}/download` | S | Signed URL (~10 นาที) |
+| GET | `/advisor/applications/{id}/certificate` | A | ใบรับรองของใบสมัครที่ตนเป็นอาจารย์ (ปัจจุบัน) → `CertificateItem` (รวมใบที่ถูกเพิกถอน); ไม่ใช่อาจารย์ของใบ / ยังไม่ออกใบ ⇒ `404` (ผู้ใช้สั่ง 2026-12-11: นักศึกษาและอาจารย์เห็นใบที่บริษัทออก) |
+| GET | `/advisor/applications/{id}/certificate/download` | A | Signed URL (~10 นาที) เหมือนของนักศึกษา; ใบถูกเพิกถอน ⇒ `409 STATE_CONFLICT` (`CERTIFICATE_REVOKED`) |
 | GET | `/public/certificates/{certificate_code}` | **Public** | `{status:'VALID'|'REVOKED', holder_name, company_name, job_title, period}` — **ไม่มี PII อื่น**; Header `X-Robots-Tag: noindex`; Rate limit ต่อ IP; ไม่พบ ⇒ 404 รูปแบบเดียวกันไม่ว่าเป็น ID ที่ไม่มีอยู่หรือรูปแบบผิด |
 
 **กติกาใบรับรอง (PM ตัดสิน 2026-11-18):**

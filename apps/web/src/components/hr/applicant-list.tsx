@@ -10,7 +10,7 @@ import { jobTitleOf } from '@/components/hr/jobs/job-ui';
 import { allPages } from '@/lib/list';
 import { useAuth } from '@/auth/session';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
-import { ApplicationStatusBadge, formatDate } from '@/components/student/application-ui';
+import { ApplicationStatusBadge, ExpiryNote, formatDate } from '@/components/student/application-ui';
 import { ApiError } from '@/lib/api';
 import { APPLICATION_STATUS } from '@/lib/status-map';
 
@@ -135,6 +135,7 @@ export function ApplicantList() {
                     </span>
                     {app.major_mismatch && <span className="mt-2 block text-xs text-warning-text">สาขาไม่ตรงกับประกาศ</span>}
                     {app.frozen && <span className="mt-1 block text-xs text-ink-soft">ประกาศถูกระงับชั่วคราว</span>}
+                    <ExpiryNote status={app.status} expiresAt={app.expires_at} className="mt-2 text-xs" />
                   </>
                 );
                 return (

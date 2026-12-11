@@ -87,11 +87,14 @@ export class GatewayMiddleware {
         }
       }
     }
-    this.proxy(req, res, service, raw, clientIp, user, body, publicReadRoute(req.method, path) !== undefined);
+    const onStatus = rate?.name === 'register'
+      ? (status: number) => { if (status === 400) this.rateLimiter.refund(rate, clientIp, path, body); }
+      : undefined;
+    this.proxy(req, res, service, raw, clientIp, user, body, publicReadRoute(req.method, path) !== undefined, onStatus);
   };
 
   private proxy(req: Request, res: Response, service: ServiceName, raw: string, clientIp: string,
-    user?: JwtClaims, body?: Buffer, publicRead = false): void {
+    user?: JwtClaims, body?: Buffer, publicRead = false, onStatus?: (status: number) => void): void {
     let base: URL;
     try {
       base = new URL(this.config.get<string>(URL_ENV[service]) ?? '');
@@ -115,6 +118,7 @@ export class GatewayMiddleware {
         if (value !== undefined && !HOP_HEADERS.includes(name) && name !== 'x-correlation-id') res.setHeader(name, value);
       }
       const status = response.statusCode ?? 502;
+      onStatus?.(status);
       // Only cache successes; errors (404 for an unverified company, 5xx) must not stick for a minute.
       if (publicRead) res.setHeader('Cache-Control', status >= 200 && status < 300 ? PUBLIC_READ_CACHE : 'no-store');
       res.status(status);

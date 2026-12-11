@@ -3,6 +3,7 @@ import { StateMachineModule } from '../../state-machine/state-machine.module';
 import { CertificatePdfRenderer, PlaywrightCertificatePdfRenderer } from './certificate-pdf.renderer';
 import {
   AdminCertificatesController,
+  AdvisorCertificatesController,
   HrCertificateIssueController,
   HrCertificatesController,
   MyCertificatesController,
@@ -22,6 +23,7 @@ import { PublicCertificateRateLimitGuard } from './public-rate-limit.guard';
     HrCertificatesController,
     MyCertificatesController,
     AdminCertificatesController,
+    AdvisorCertificatesController,
     PublicCertificatesController,
   ],
   providers: [

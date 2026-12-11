@@ -13,7 +13,7 @@ import { HrConductReports } from '@/components/hr/hr-conduct-reports';
 import { HrEvaluationForm } from '@/components/hr/hr-evaluation-form';
 import { Avatar } from '@/components/ui/avatar';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { ApplicationStatusBadge, formatDate } from '@/components/student/application-ui';
+import { ApplicationStatusBadge, ExpiryNote, formatDate } from '@/components/student/application-ui';
 import { ApiError } from '@/lib/api';
 
 const MIN_DAYS = 30;          // ระยะฝึก ≥ 30 วัน (README 5.2.2) — Lifecycle ตรวจจริงอีกชั้น
@@ -239,6 +239,7 @@ export function ApplicantDetail({ applicationId, onChanged }: {
       </header>
 
       <ApplicantProgress status={app.status} />
+      <ExpiryNote status={app.status} expiresAt={app.expires_at} className="mt-3 text-sm" />
 
       <div className={`mt-5 grid gap-5 ${applicationId ? "2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}`}>
         <div className="min-w-0">
