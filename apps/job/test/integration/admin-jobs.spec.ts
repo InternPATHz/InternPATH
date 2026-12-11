@@ -1,7 +1,7 @@
 import { createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
-import { configureApp } from '@internpath/common';
+import { configureApp, OutboxWriter } from '@internpath/common';
 import type { AdminJobItem, Paginated, Role } from '@internpath/contracts';
-import type { INestApplication } from '@nestjs/common';
+import { Global, Module, type INestApplication } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { expect } from 'chai';
@@ -11,6 +11,11 @@ import { AdminJobsModule } from '../../src/modules/admin/admin-jobs.module';
 import { PublicJobsModule } from '../../src/modules/public-jobs/public-jobs.module';
 import { createTestDatabase, dbReachableOrSkip, type TestDatabase } from '../support/db';
 import { seedJob } from '../support/job-events';
+
+/** AdminJobsModule ใช้ StatusModule (ลบประกาศ) ซึ่งต้องมี OutboxWriter */
+@Global()
+@Module({ providers: [OutboxWriter], exports: [OutboxWriter] })
+class TestOutboxModule {}
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 function authorization(role: Role): string {
@@ -124,6 +129,7 @@ describe('Admin Job API (HTTP and PostgreSQL)', function () {
     const module = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        TestOutboxModule,
         AdminJobsModule,
         PublicJobsModule,
       ],

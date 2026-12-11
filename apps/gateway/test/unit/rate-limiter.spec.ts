@@ -14,6 +14,21 @@ describe('Gateway rate limiter capacity', () => {
     expect(limiter.checkAdvisorCreateIp('203.0.113.10')).to.be.greaterThan(0);
     expect(limiter.checkAdvisorCreateIp('203.0.113.11')).to.equal(0);
   });
+  it('allows 20 registrations per IP and 5 per account, and refunds attempts Identity rejected', () => {
+    const limiter = new RateLimiter();
+    const rule = limiter.rule('POST', '/auth/register/company')!;
+    expect(rule).to.include({ name: 'register', max: 20, windowMs: 3_600_000 });
+    const body = Buffer.from('{"user":{"email":"hr@company.test"}}');
+    for (let index = 0; index < 5; index++) expect(limiter.checkAccount(rule, '/auth/register/company', body)).to.equal(0);
+    expect(limiter.checkAccount(rule, '/auth/register/company', body)).to.be.greaterThan(0);
+    // A rejected (400) attempt gives the slot back, so fixing a typo does not lock the user out.
+    limiter.refund(rule, '198.51.100.1', '/auth/register/company', body);
+    expect(limiter.checkAccount(rule, '/auth/register/company', body)).to.equal(0);
+    for (let index = 0; index < 20; index++) expect(limiter.checkIp(rule, '198.51.100.1')).to.equal(0);
+    expect(limiter.checkIp(rule, '198.51.100.1')).to.be.greaterThan(0);
+    limiter.refund(rule, '198.51.100.1', '/auth/register/company');
+    expect(limiter.checkIp(rule, '198.51.100.1')).to.equal(0);
+  });
   it('evicts the least recently used bucket instead of rejecting every new client', () => {
     const limiter = new RateLimiter();
     const login = { name: 'login', max: 1, windowMs: 60_000 };

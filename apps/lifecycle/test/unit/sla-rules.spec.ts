@@ -6,6 +6,7 @@ import {
   SLA_CONFIG_KEYS,
   bangkokStartOfDay,
   decideSla,
+  slaExpiresAt,
   type SlaApplication,
   type SlaConfig,
 } from '../../src/jobs/sla-rules';
@@ -182,6 +183,37 @@ describe('SLA rules (Unit) — README §5.3', () => {
       }
     }
     expect(bangkokStartOfDay(TODAY)).to.equal(new Date(TODAY.getTime() - BKK_MS).toISOString());
+  });
+});
+
+describe('slaExpiresAt (Unit) — วันหมดอายุที่แสดงให้ผู้ใช้', () => {
+  it('ตรงกับจังหวะที่ decideSla เริ่มคืน EXPIRE (PENDING/HR_ACCEPTED/ADVISOR_APPROVED)', () => {
+    const cases = [
+      app('PENDING', { statusChangedAt: changed(3) }),
+      app('HR_ACCEPTED', { statusChangedAt: changed(1) }),
+      app('ADVISOR_APPROVED', { startDate: addDays(TODAY, 2) }),
+      app('PENDING', { statusChangedAt: changed(3), slaPausedSeconds: 2 * DAY_MS / 1000 + 3600 }),
+    ];
+    for (const a of cases) {
+      const at = slaExpiresAt(a, config)!;
+      expect(at, a.status).to.be.instanceOf(Date);
+      expect(decideSla(a, config, new Date(at.getTime() - 1)).kind, `${a.status} ก่อนหมดอายุ`).to.not.equal('EXPIRE');
+      expect(decideSla(a, config, at).kind, `${a.status} ณ เวลาหมดอายุ`).to.equal('EXPIRE');
+    }
+  });
+
+  it('PENDING เปลี่ยนสถานะวันนี้ ⇒ หมดอายุเริ่มวันที่ 14 เวลาไทย; เวลา Freeze สะสมเลื่อนออกไปเท่ากัน', () => {
+    expect(slaExpiresAt(app('PENDING'), config)!.toISOString()).to.equal(bangkokStartOfDay(addDays(TODAY, config.SLA_PENDING_DAYS)));
+    const paused = slaExpiresAt(app('PENDING', { slaPausedSeconds: 86_400 }), config)!;
+    expect(paused.getTime() - slaExpiresAt(app('PENDING'), config)!.getTime()).to.equal(DAY_MS);
+  });
+
+  it('ไม่มีการหมดอายุอัตโนมัติ / กำลัง frozen ⇒ null', () => {
+    for (const status of ['ADVISOR_PENDING', 'IN_PROGRESS', 'EVALUATED_PASS', 'FAIL_DISPUTED', 'COMPLETED'] as const) {
+      expect(slaExpiresAt(app(status, { actualStartDate: addDays(TODAY, -40), actualEndDate: TODAY }), config), status).to.equal(null);
+    }
+    expect(slaExpiresAt(app('PENDING', { frozen: true }), config)).to.equal(null);
+    expect(slaExpiresAt(app('ADVISOR_APPROVED'), config)).to.equal(null); // ไม่มี start_date
   });
 });
 

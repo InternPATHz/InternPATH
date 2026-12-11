@@ -13,6 +13,7 @@ import type {
   StudentProfile,
 } from '@internpath/contracts';
 import type { Application, Certificate, Evaluation, StatusHistory } from '../../../generated/client';
+import { slaExpiresAt, type SlaConfig } from '../../jobs/sla-rules';
 import type { Tx } from '../../prisma/types';
 
 /**
@@ -52,6 +53,12 @@ export async function loadSnapshotNames(
     jobTitles: new Map(jobs.map((j) => [j.jobId, j.title])),
     companyNames: new Map(companies.map((c) => [c.companyId, c.name])),
   };
+}
+
+/** `expires_at` ของใบสมัคร (SLA) — กระจายต่อท้าย item ของแต่ละบทบาท; ไม่มีการหมดอายุ ⇒ `{}` */
+export function expiryOf(app: Application, sla: SlaConfig): { expires_at?: string } {
+  const at = slaExpiresAt(app, sla);
+  return at ? { expires_at: at.toISOString() } : {};
 }
 
 export function toApplicationBase(app: Application, names: SnapshotNames): ApplicationBase {

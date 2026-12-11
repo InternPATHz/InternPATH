@@ -6,6 +6,7 @@ import type { AdvisorDisputeAction, AdvisorDisputeItem, ApplicationBase, Applica
 import { ApplicationStatusBadge, formatDate, formatDateTime } from '@/components/student/application-ui';
 import { APPLICATION_STATUS, statusView } from '@/lib/status-map';
 import { inputClass, primaryButton, secondaryButton } from './advisor-ui';
+import { AdvisorCertificate, CERTIFICATE_STATUSES } from './advisor-certificate';
 
 const steps = ['สมัคร', 'อาจารย์อนุมัติ', 'ฝึกงาน', 'บริษัทประเมิน', 'อาจารย์ตัดสิน', 'เสร็จสิ้น'];
 const stage: Partial<Record<ApplicationStatus, number>> = {
@@ -40,8 +41,8 @@ export function AdvisorStudentApplication({ selected, app, dispute, loadingDispu
     <li className={`rounded-xl border border-border bg-surface p-4 sm:p-5 ${selected ? '' : 'lg:hidden'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h3 className="text-lg font-semibold">{app.job_title}</h3>
-          <p className="text-sm text-ink-soft">{app.company_name}</p>
+          <h3 className="text-lg font-semibold"><Link href={`/jobs/item?id=${encodeURIComponent(app.job_id)}`} className="hover:text-primary hover:underline">{app.job_title}</Link></h3>
+          <p className="text-sm text-ink-soft"><Link href={`/companies/item?id=${encodeURIComponent(app.company_id)}`} className="hover:text-primary hover:underline">{app.company_name}</Link></p>
         </div>
         <ApplicationStatusBadge status={app.status} academicResult={dispute?.academic_result} />
       </div>
@@ -109,6 +110,7 @@ export function AdvisorStudentApplication({ selected, app, dispute, loadingDispu
               <Link href="/advisor/evaluations" className="mt-3 inline-block font-medium text-primary hover:underline">เปิดหน้าประเมินผล ›</Link>
             )}
           </section>
+          {selected && CERTIFICATE_STATUSES.includes(app.status) && <AdvisorCertificate applicationId={app.id} />}
         </div>
 
         <aside aria-label="ประวัติใบสมัคร" className="rounded-xl border border-border p-4">

@@ -66,10 +66,10 @@ export function NewPasswordFields({ name = 'password', active = true }: { name?:
   return (
     <div className="space-y-3">
       <PasswordField key={`new-${active}`} label="รหัสผ่านใหม่" name={name} value={password} onChange={(event) => setPassword(event.target.value)}
-        minLength={12} autoComplete="new-password" aria-describedby={`${prefix}-length`} required />
-      <p id={`${prefix}-length`} className={`text-xs ${password.length >= 12 ? 'text-success-text' : 'text-ink-soft'}`}>รหัสผ่านอย่างน้อย 12 ตัวอักษร</p>
+        minLength={8} autoComplete="new-password" aria-describedby={`${prefix}-length`} required />
+      <p id={`${prefix}-length`} className={`text-xs ${password.length >= 8 ? 'text-success-text' : 'text-ink-soft'}`}>รหัสผ่านอย่างน้อย 8 ตัวอักษร</p>
       <PasswordField key={`confirm-${active}`} label="ยืนยันรหัสผ่าน" name="confirm_password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
-        minLength={12} autoComplete="new-password" aria-describedby={confirmation ? `${prefix}-match` : undefined} required />
+        minLength={8} autoComplete="new-password" aria-describedby={confirmation ? `${prefix}-match` : undefined} required />
       {confirmation && <p id={`${prefix}-match`} className={`text-xs ${password === confirmation ? 'text-success-text' : 'text-danger-text'}`}>
         {password === confirmation ? 'รหัสผ่านตรงกัน' : 'รหัสผ่านยังไม่ตรงกัน'}
       </p>}

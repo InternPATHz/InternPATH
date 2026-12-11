@@ -115,11 +115,12 @@ export function HrJobList() {
                   <JobStatusBadge status={job.status} />
                 </div>
                 <p className="mt-3 text-xs text-ink-soft">
-                  {job.quota !== null ? `โควตา ${job.quota} ตำแหน่ง` : 'ยังไม่ระบุโควตา'}
+                  {job.quota === null ? 'ยังไม่ระบุโควตา' : job.status === 'PUBLISHED' && job.quota_available !== null ? `รับแล้ว ${job.quota - job.quota_available}/${job.quota} ตำแหน่ง` : `โควตา ${job.quota} ตำแหน่ง`}
                   {job.application_deadline && ` · ปิดรับสมัคร ${formatDay(job.application_deadline)}`}
                   {job.featured && ' · Featured'}
                 </p>
                 <Link href={`/hr/jobs/item?id=${job.id}`} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">ดูรายละเอียด</Link>
+                {(job.status === 'PUBLISHED' || job.status === 'CLOSED') && <Link href={`/hr/applicants?job_id=${job.id}`} className="ml-4 mt-3 inline-block text-sm font-semibold text-primary hover:underline">ดูผู้สมัคร</Link>}
               </li>
             ))}
           </ul>
@@ -154,7 +155,8 @@ export function HrJobList() {
                       </>}
                     </td>
                     <td className="p-4">{job.application_deadline ? formatDay(job.application_deadline) : '–'}</td>
-                    <td className="p-4"><Link className="font-medium text-primary" href={`/hr/jobs/${job.status === 'DRAFT' ? 'form' : 'item'}?id=${job.id}`}>{job.status === 'DRAFT' ? 'แก้ไขร่าง' : job.status === 'ADMIN_REJECTED' ? 'ดูเหตุผล' : 'รายละเอียด'}</Link></td>
+                    <td className="p-4"><Link className="font-medium text-primary" href={`/hr/jobs/${job.status === 'DRAFT' ? 'form' : 'item'}?id=${job.id}`}>{job.status === 'DRAFT' ? 'แก้ไขร่าง' : job.status === 'ADMIN_REJECTED' ? 'ดูเหตุผล' : 'รายละเอียด'}</Link>
+                      {(job.status === 'PUBLISHED' || job.status === 'CLOSED') && <Link className="ml-3 font-medium text-primary" href={`/hr/applicants?job_id=${job.id}`}>ผู้สมัคร</Link>}</td>
                   </tr>
                 ))}
               </tbody>

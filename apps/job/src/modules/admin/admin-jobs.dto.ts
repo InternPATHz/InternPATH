@@ -9,12 +9,22 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
   NotContains,
 } from 'class-validator';
 import { JobStatus } from '../../../generated/client';
 
 function parseInteger({ value }: { value: unknown }): unknown {
   return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+}
+
+/** `POST /admin/jobs/{id}/actions/remove` — เหตุผลบังคับ (HR เห็นในหน้าประกาศ) */
+export class RemoveJobDto {
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  reason!: string;
 }
 
 export class AdminJobsQueryDto implements AdminJobsQuery {

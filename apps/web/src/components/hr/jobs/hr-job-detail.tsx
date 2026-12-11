@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { HrJobDetail } from '@internpath/contracts';
+import type { CompanyMeResponse, HrJobDetail } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { Notice } from '@/components/admin/filter-fields';
 import {
@@ -38,6 +38,12 @@ export function HrJobDetail() {
   const [loadError, setLoadError] = useState<{ missing: boolean; text: string } | null>(null);
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [featuredAllowed, setFeaturedAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    request<CompanyMeResponse>('/companies/me').then((company) => { if (active) setFeaturedAllowed(company.featured_enabled); }, () => {});
+    return () => { active = false; };
+  }, [request]);
 
   const load = useCallback(async () => {
     try {
@@ -128,14 +134,29 @@ export function HrJobDetail() {
           <button type="button" disabled={busy || Boolean(reopenReason)} onClick={() => void act(() => api.reopen(job.id), 'เปิดประกาศอีกครั้งแล้ว')}
             className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold hover:bg-surface-muted disabled:opacity-60">เปิดประกาศอีกครั้ง</button>
         )}
+        {status === 'PUBLISHED' && featuredAllowed && (
+          <button type="button" disabled={busy} aria-pressed={job.featured}
+            onClick={() => void act(() => api.setFeatured(job.id, !job.featured), job.featured ? 'ยกเลิก Featured แล้ว' : 'ตั้งเป็นประกาศ Featured แล้ว — ขึ้นลำดับต้นของหน้าค้นหา')}
+            className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold hover:bg-surface-muted disabled:opacity-60">
+            {job.featured ? 'ยกเลิก Featured' : 'ตั้งเป็น Featured'}
+          </button>
+        )}
         {showApplicants && (
           <Link href={`/hr/applicants?job_id=${job.id}`} className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold hover:bg-surface-muted">ดูผู้สมัคร</Link>
         )}
       </div>
       {showApplicants && <Link href={`/jobs/item?id=${job.id}`} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">ดูแบบที่นักศึกษาเห็น ›</Link>}
+      {status === 'PUBLISHED' && featuredAllowed === false && <p className="mt-2 text-sm text-ink-soft">อยากให้ประกาศขึ้นลำดับต้น (Featured)? ติดต่อผู้ดูแลระบบเพื่อเปิดสิทธิ์ให้บริษัท</p>}
       {status === 'CLOSED' && reopenReason && <p className="mt-2 text-sm text-ink-soft">{reopenReason}</p>}
       {canSubmit && missing.length > 0 && <p className="mt-2 text-xs text-ink-soft">ยังกรอกไม่ครบ จึงเผยแพร่ไม่ได้ กด "แก้ไข" เพื่อกรอกข้อมูลบังคับให้ครบ</p>}
 
+      {status === 'REMOVED' && (
+        <section aria-labelledby="removed-title" className="mt-6 rounded-xl bg-danger-soft p-4">
+          <h2 id="removed-title" className="text-lg font-semibold">ประกาศนี้ถูกลบ</h2>
+          <p className="mt-1 text-sm text-ink-soft">ผู้ดูแลระบบลบประกาศนี้ออกจากหน้าค้นหาแล้ว ใบสมัครที่อาจารย์ยังไม่อนุมัติถูกยกเลิก ส่วนนักศึกษาที่อาจารย์อนุมัติแล้วอยู่ในการตัดสินของอาจารย์</p>
+          {job.admin_reason && <p className="mt-3 text-sm"><span className="font-medium">เหตุผลจากผู้ดูแลระบบ:</span> {job.admin_reason}</p>}
+        </section>
+      )}
       {status === 'ADMIN_REJECTED' && (
         <section aria-labelledby="result-title" className="mt-6 rounded-xl bg-danger-soft p-4">
           <h2 id="result-title" className="text-lg font-semibold">ผลการตรวจสอบ</h2>

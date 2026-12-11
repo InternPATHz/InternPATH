@@ -13,7 +13,9 @@ export class RateLimiter {
     if (method === 'POST' && path === '/auth/login') return { name: 'login', max: 10, windowMs: 60_000 };
     if (method === 'POST' && path === '/advisor-links/students')
       return { name: 'advisor-create-student', max: 30, windowMs: 3_600_000 };
-    if (method === 'POST' && path.startsWith('/auth/register/')) return { name: 'register', max: 5, windowMs: 3_600_000 };
+    // Many students/companies may sit behind one campus IP; the per-account cap (5) still stops spam.
+    // Attempts Identity rejects as invalid (400) are refunded — see refundAccount/refundIp.
+    if (method === 'POST' && path.startsWith('/auth/register/')) return { name: 'register', max: 20, windowMs: 3_600_000 };
     if (method === 'POST' && ['/auth/password/forgot', '/auth/password/reset', '/auth/resend-verification',
       '/auth/login/unlock/request'].includes(path))
       return { name: 'account-recovery', max: 5, windowMs: 3_600_000 };
@@ -39,7 +41,23 @@ export class RateLimiter {
 
   checkAccount(rule: Rule, path: string, body: Buffer): number {
     const account = this.accountKey(path, body);
-    return account ? this.limit(`${rule.name}:account:${account}`, rule.max, rule.windowMs) : 0;
+    return account ? this.limit(`${rule.name}:account:${account}`, this.accountMax(rule), rule.windowMs) : 0;
+  }
+
+  /** Give back an attempt that never reached business logic (Identity answered 400: nothing created, no email sent). */
+  refund(rule: Rule, clientIp: string, path: string, body?: Buffer): void {
+    this.release(`${rule.name}:ip:${clientIp}`);
+    const account = body ? this.accountKey(path, body) : undefined;
+    if (account) this.release(`${rule.name}:account:${account}`);
+  }
+
+  private accountMax(rule: Rule): number {
+    return rule.name === 'register' ? 5 : rule.max;
+  }
+
+  private release(key: string): void {
+    const entry = this.limits.get(key);
+    if (entry && entry.count > 0 && Date.now() < entry.resetAt) entry.count--;
   }
 
   async readAuthBody(req: Request): Promise<Buffer> {

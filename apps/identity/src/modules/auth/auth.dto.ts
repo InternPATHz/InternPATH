@@ -4,13 +4,13 @@ import type { AcceptStudentInvitationRequest, RegisterCompanyRequest, LoginReque
 
 export class AcceptStudentInvitationDto implements AcceptStudentInvitationRequest {
   @IsString() @IsNotEmpty() token!: string;
-  @IsString() @MinLength(12) password!: string;
+  @IsString() @MinLength(8) password!: string;
   @IsBoolean() @Equals(true) accept_privacy!: true;
 }
 
 export class RegisterAdvisorDto {
   @IsEmail() email!: string;
-  @IsString() @MinLength(12) password!: string;
+  @IsString() @MinLength(8) password!: string;
   @IsString() @IsNotEmpty() full_name!: string;
   @IsString() @IsNotEmpty() department!: string;
   /** ชื่อมหาวิทยาลัย — ใช้ตั้งชื่อเฉพาะตอนที่โดเมนนี้ยังไม่มีชื่อ (ผู้สมัครคนแรก) */
@@ -31,7 +31,7 @@ class CompanyInput {
 
 class CompanyUserInput {
   @IsEmail() email!: string;
-  @IsString() @MinLength(12) password!: string;
+  @IsString() @MinLength(8) password!: string;
   @IsString() @IsNotEmpty() full_name!: string;
 }
 
@@ -61,5 +61,5 @@ export class RefreshDto implements RefreshRequest {
 
 export class ResetPasswordDto implements ResetPasswordRequest {
   @IsString() @IsNotEmpty() token!: string;
-  @IsString() @MinLength(12) new_password!: string;
+  @IsString() @MinLength(8) new_password!: string;
 }

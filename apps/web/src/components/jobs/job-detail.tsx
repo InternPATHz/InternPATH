@@ -45,6 +45,8 @@ function TextSection({ title, text }: { title: string; text: string }) {
 function ApplyBox({ closed, job, detailHref }: { closed: boolean; job: SearchJobItem; detailHref: string }) {
   const { ready, user } = useAuth();
   if (closed) return <p className="text-sm text-ink-soft">ประกาศนี้ปิดรับสมัครแล้ว</p>;
+  // โควตาเต็ม (จอง/ยืนยันครบแล้ว) ⇒ HR ตอบรับเพิ่มไม่ได้ — ไม่ให้นักศึกษากรอกใบสมัครที่ไปต่อไม่ได้
+  if (job.quota_available <= 0) return <p className="text-sm text-ink-soft">ตำแหน่งเต็มแล้ว — บริษัทรับครบ {job.quota} ตำแหน่ง ถ้ามีผู้สละสิทธิ์ ตำแหน่งจะกลับมาเปิดอีกครั้ง</p>;
   if (!ready) return <p className="text-sm text-ink-soft">กำลังตรวจสอบสถานะผู้ใช้…</p>;
   if (!user) {
     const next = encodeURIComponent(detailHref);
@@ -106,7 +108,7 @@ export function JobDetail() {
         </div>
         <div className="hidden shrink-0 items-center gap-3 md:flex">
           <p className="hidden text-sm font-medium lg:block">{closed ? 'ปิดรับสมัครแล้ว' : 'เปิดรับสมัคร · ปิดรับ'} {formatDeadline(job.application_deadline)}</p>
-          {!closed && <a href="#apply" className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">ดูวิธีสมัคร</a>}
+          {!closed && job.quota_available > 0 && <a href="#apply" className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">ดูวิธีสมัคร</a>}
         </div>
       </div>
 

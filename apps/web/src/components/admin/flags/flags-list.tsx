@@ -75,7 +75,9 @@ export function FlagsList() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const [newCompanyId, setNewCompanyId] = useState('');
+  // ลิงก์ "ติดธงบริษัท" จากหน้าบริษัทส่ง ?company_id= มา ⇒ เลือกบริษัทในฟอร์มตั้งธงไว้ให้
+  const presetCompanyId = searchParams.get('company_id') ?? '';
+  const [newCompanyId, setNewCompanyId] = useState(presetCompanyId);
   const [newReason, setNewReason] = useState('');
   const [newError, setNewError] = useState('');
 
@@ -150,10 +152,11 @@ export function FlagsList() {
     <div>
       <h1 className="text-2xl font-semibold">จัดการธงบริษัท</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        บริษัทที่ติดธงจะมีประกาศใหม่เข้าคิวตรวจโดยอัตโนมัติ ธงตั้งจากระบบ (ประกาศถูกระงับตามเกณฑ์) หรือตั้งด้วยมือที่นี่ ต้องระบุเหตุผลทั้งตอนตั้งและตอนเคลียร์
+        ธง = จำกัดการโพสต์ของบริษัท: ประกาศใหม่และประกาศที่แก้ไขต้องให้ Admin อนุมัติในคิวตรวจก่อนเผยแพร่ ประกาศที่เผยแพร่อยู่แล้วไม่ถูกแตะ (ลบรายตัวได้ที่หน้า
+        {' '}<Link href="/admin/jobs" className="text-primary hover:underline">ประกาศทุกสถานะ</Link>) ธงตั้งจากระบบ (ประกาศถูกระงับตามเกณฑ์) หรือตั้งด้วยมือที่นี่ ต้องระบุเหตุผลทั้งตอนตั้งและตอนเคลียร์
       </p>
 
-      <details className="mt-4"><summary className="cursor-pointer font-semibold text-primary">ตั้งธงบริษัท</summary>
+      <details className="mt-4" open={presetCompanyId ? true : undefined}><summary className="cursor-pointer font-semibold text-primary">ตั้งธงบริษัท</summary>
       <form onSubmit={(event) => void submitNew(event)} className="mt-5 rounded-xl border border-border bg-surface p-4">
         <p className="text-sm text-ink-soft">ประกาศใหม่ของบริษัทที่ติดธงจะเข้าคิวตรวจ</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">

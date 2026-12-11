@@ -72,6 +72,12 @@ export interface ApplicationBase {
   frozen: boolean;
   status_changed_at: string;
   created_at: string;
+  /**
+   * เวลาที่ใบสมัครจะหมดอายุอัตโนมัติ (`EXPIRED`) ถ้ายังไม่มีใครดำเนินการ — SLA README §5.3 รวมเวลาที่เคยถูก Freeze แล้ว
+   * มีเฉพาะ `PENDING` (HR ต้องตอบ), `HR_ACCEPTED` (นักศึกษาต้องยืนยัน), `ADVISOR_APPROVED` (HR ต้องยืนยันเริ่มงาน) ที่ไม่ได้ `frozen`
+   * (ใบที่ `frozen` หยุดนับ ⇒ ไม่มีฟิลด์) — รายการ/รายละเอียดของนักศึกษา HR และอาจารย์ (ผู้ใช้สั่ง 2026-12-11)
+   */
+  expires_at?: string;
 }
 
 /**
@@ -90,6 +96,8 @@ export interface StudentApplicationDetail extends ApplicationBase {
   academic_result?: AcademicResult;
   timeline: ApplicationTimelineEntry[];
   available_actions: ApplicationAction[];
+  /** `EVALUATED_FAIL` ที่ยังโต้แย้งได้ (`dispute-fail` อยู่ใน `available_actions`) ⇒ เวลาที่ช่วงโต้แย้งปิด (ผลประเมินล่าสุด + `DISPUTE_WINDOW_DAYS`) */
+  dispute_deadline?: string;
 }
 
 /** รายการ GET /hr/applications */

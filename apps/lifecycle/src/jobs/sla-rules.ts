@@ -184,6 +184,25 @@ export function slaPlan(app: SlaApplication, config: SlaConfig, facts: SlaFacts 
   }
 }
 
+/** โหลดค่า SLA ทั้งชุด (`config_overrides` > env > ค่าเริ่มต้น) — Scheduler และหน้ารายการใบสมัครใช้ร่วมกัน */
+export async function loadSlaConfig(source: { getNumber(key: LifecycleConfigKey): Promise<number> }): Promise<SlaConfig> {
+  const values = await Promise.all(SLA_CONFIG_KEYS.map((key) => source.getNumber(key)));
+  return Object.fromEntries(SLA_CONFIG_KEYS.map((key, i) => [key, values[i]])) as SlaConfig;
+}
+
+/**
+ * เวลาที่ Scheduler จะเปลี่ยนใบนี้เป็น `EXPIRED` (เริ่มวันหมดอายุตามเวลาไทย + เวลา Freeze สะสม) — ตรงกับเงื่อนไข `EXPIRE` ของ `decideSla`
+ * ไม่มีการหมดอายุอัตโนมัติ (สถานะอื่น/ไม่มีวันฐาน) หรือกำลัง `frozen` (หยุดนับ) ⇒ `null`
+ * ต่างจาก `due_date` ของการเตือนที่ตั้งใจให้คงที่ (key ของ `reminder_log`)
+ */
+export function slaExpiresAt(app: SlaApplication, config: SlaConfig): Date | null {
+  if (app.frozen) return null;
+  const plan = slaPlan(app, config);
+  if (!plan || plan.expireDay === undefined) return null;
+  const startOfExpiryDay = new Date(bangkokStartOfDay(addDays(plan.base, plan.expireDay)));
+  return new Date(startOfExpiryDay.getTime() + Math.max(0, app.slaPausedSeconds) * 1000);
+}
+
 /** จำนวนวันที่นับได้ (หักเวลา Freeze สะสม) — ใบที่กำลัง Freeze คืน `null` (หยุดนับ) */
 export function elapsedSlaDays(app: SlaApplication, base: Date, now: Date): number | null {
   if (app.frozen) return null;

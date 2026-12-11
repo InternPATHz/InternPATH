@@ -56,7 +56,7 @@ Identity ไม่มี API สมัคร `PLATFORM_ADMIN` จึงต้อ
 
 ```bash
 pnpm --filter @internpath/identity prisma:generate
-ADMIN_EMAIL=admin@internpath.local ADMIN_PASSWORD='<อย่างน้อย 12 ตัวอักษร>' node scripts/dev-seed-admin.cjs
+ADMIN_EMAIL=admin@internpath.local ADMIN_PASSWORD='<อย่างน้อย 8 ตัวอักษร>' node scripts/dev-seed-admin.cjs
 ```
 
 จากนั้นล็อกอินที่หน้าเว็บแล้วเข้า `/admin/queue` ถ้าไม่มีข้อมูลในคิว ให้ส่ง event `JobSubmitted` เข้า RabbitMQ (ดู `apps/verification/test/e2e/job-verification.e2e.spec.ts` เป็นตัวอย่าง payload)

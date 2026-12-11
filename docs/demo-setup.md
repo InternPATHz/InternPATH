@@ -7,7 +7,7 @@
 - Node.js 20.12 ขึ้นไปและ pnpm 9.15.0 ตามเครื่องมือ local stack ของ repo พร้อม Docker Desktop ที่ใช้ Linux containers
 - ใช้ checkout และ Docker volumes สำหรับเดโมเท่านั้น ตรวจพอร์ตและปลายทางก่อนเปิด stack หรือรัน migration
 - สร้าง `.env` จาก `.env.example` หากยังไม่มี สร้าง JWT keys ด้วย `pnpm keys:generate` แล้วตั้งค่า service secrets ตาม [Getting Started](getting-started.md) ใช้ค่าที่สร้างเฉพาะเครื่อง
-- ตั้ง `DEMO_ENABLED=1` และ `DEMO_PASSWORD` อย่างน้อย 12 ตัวอักษร เก็บรหัสผ่านใน local config และใช้รหัสเดียวกันสำหรับบัญชีสังเคราะห์บนเครื่องนั้น
+- ตั้ง `DEMO_ENABLED=1` และ `DEMO_PASSWORD` อย่างน้อย 8 ตัวอักษร เก็บรหัสผ่านใน local config และใช้รหัสเดียวกันสำหรับบัญชีสังเคราะห์บนเครื่องนั้น
 - ตั้ง URL ฐานข้อมูลและ direct URL ของทั้งห้า Service ให้เป็น loopback และใช้ฐานแยกกัน ตั้ง `POSTGRES_PORT` ให้ตรงกับ URL ทั้งหมด ใช้ RustFS สำหรับ `S3_ENDPOINT` และ Mailpit ตาม Compose ที่ให้มาโดยปิด SMTP relay/forward และไม่มี SMTP username/password ค่าเริ่มต้นของ HTTP Mailpit คือ `http://localhost:8025` เปลี่ยนด้วย `DEMO_MAILPIT_URL` เมื่อใช้พอร์ตเฉพาะ
 - ให้ `WEB_BASE_URL` ตรงกับ origin ที่เปิดในเบราว์เซอร์ ใช้ Gateway จริงและเปิด backend ทั้งห้าบริการ ใช้ตัวแปร URL และพอร์ตชุดเดียวกันทุก Service
 - คำสั่งด้านล่างใช้ไฟล์ `.env` ร่วมชุดเดียว คำสั่ง seed ตรวจค่าจาก `.env`, `apps/<service>/.env`, ตัวแปร process และ `.env.internpath-current` ตามลำดับ อย่าใช้ไฟล์ override ที่ชี้ไปยัง stack อื่น หากใช้ override กับ local stack ให้ตั้งค่าตรงกันทั้งตอนสตาร์ตและตอน seed

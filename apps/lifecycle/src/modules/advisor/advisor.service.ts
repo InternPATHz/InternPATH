@@ -30,7 +30,8 @@ import { ACADEMIC_RESULT_WITHOUT_TRANSITION, INACTIVE_STATUSES } from '../../sta
  * กำลังโต้แย้งผล FAIL หรือถูกยุติกลางคัน ขึ้นว่า "ยังไม่ได้ฝึกงาน" ในหน้ารายชื่อของอาจารย์
  */
 const TRAINING_ENDED: readonly string[] = ['EVALUATED_PASS', 'EVALUATED_FAIL', 'FAIL_DISPUTED', 'REEVALUATION_REQUESTED', 'NO_EVALUATION', 'TERMINATED', 'COMPLETED'];
-import { loadSnapshotNames, toAdvisorItem, toApplicationBase } from '../applications/application-view';
+import { loadSlaConfig } from '../../jobs/sla-rules';
+import { expiryOf, loadSnapshotNames, toAdvisorItem, toApplicationBase } from '../applications/application-view';
 import type { AcademicResultDto, AdvisorApplicationsQueryDto, AdvisorStudentsQueryDto } from './advisor.dto';
 
 /** action ของอาจารย์ที่รับแค่เหตุผล (บังคับ — Guard) */
@@ -378,13 +379,14 @@ export class AdvisorService {
   }
 
   private async toItems(rows: Application[]): Promise<AdvisorApplicationItem[]> {
-    const [names, studentNames, availableAt] = await Promise.all([
+    const [names, studentNames, availableAt, sla] = await Promise.all([
       loadSnapshotNames(this.db, rows),
       this.studentNames.names(rows.map((r) => r.studentUserId)),
       this.academicResultAvailableAt(rows),
+      loadSlaConfig(this.config),
     ]);
     return rows.map((row) => {
-      const item = toAdvisorItem(row, names, studentNames.get(row.studentUserId) ?? '');
+      const item = { ...toAdvisorItem(row, names, studentNames.get(row.studentUserId) ?? ''), ...expiryOf(row, sla) };
       const at = availableAt.get(row.id);
       return at ? { ...item, academic_result_available_at: at } : item;
     });

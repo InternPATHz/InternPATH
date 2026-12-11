@@ -22,7 +22,7 @@ export class UpdateMemberCategoriesDto implements UpdateMemberCategoriesRequest 
 
 export class AcceptInvitationDto {
   @IsString() @IsNotEmpty() token!: string;
-  @IsString() @MinLength(12) password!: string;
+  @IsString() @MinLength(8) password!: string;
   @IsString() @IsNotEmpty() full_name!: string;
 }
 

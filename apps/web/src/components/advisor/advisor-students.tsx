@@ -65,6 +65,11 @@ export function AdvisorStudents() {
   const [q, setQ] = useState('');
   const [yearLevel, setYearLevel] = useState(INTERN_YEAR);
   const [training, setTraining] = useState('');
+  // ลิงก์จากกราฟหน้าภาพรวม (`?training_status=`) — อ่านหลัง mount กัน hydration ไม่ตรง
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get('training_status');
+    if (value === 'IN_TRAINING' || value === 'COMPLETED') setTraining(value);
+  }, []);
   const [page, setPage] = useState(1);
   const [list, setList] = useState<Paginated<AdvisorTrainingStudentItem> | null>(null);
   const [listError, setListError] = useState('');

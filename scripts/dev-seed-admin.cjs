@@ -2,7 +2,7 @@
 /**
  * สร้าง/รีเซ็ตบัญชี PLATFORM_ADMIN สำหรับเครื่อง dev เท่านั้น (Identity ไม่มีทางสมัคร Admin ผ่าน API)
  *
- *   ADMIN_EMAIL=admin@internpath.local ADMIN_PASSWORD='<อย่างน้อย 12 ตัวอักษร>' node scripts/dev-seed-admin.cjs
+ *   ADMIN_EMAIL=admin@internpath.local ADMIN_PASSWORD='<อย่างน้อย 8 ตัวอักษร>' node scripts/dev-seed-admin.cjs
  *
  * - ต้องตั้ง ADMIN_PASSWORD เอง (สคริปต์ไม่มีรหัสผ่านเริ่มต้น)
  * - ปฏิเสธการทำงานเมื่อ NODE_ENV=production หรือฐานข้อมูลไม่ใช่เครื่องนี้ (localhost/127.0.0.1/::1)
@@ -36,7 +36,7 @@ async function main() {
 
   const email = (process.env.ADMIN_EMAIL || 'admin@internpath.local').trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD || '';
-  if (password.length < 12) fail('ต้องตั้ง ADMIN_PASSWORD อย่างน้อย 12 ตัวอักษร');
+  if (password.length < 8) fail('ต้องตั้ง ADMIN_PASSWORD อย่างน้อย 8 ตัวอักษร');
 
   const url = process.env.IDENTITY_DATABASE_URL;
   if (!url) fail('ไม่พบ IDENTITY_DATABASE_URL');

@@ -7,7 +7,7 @@ import type { FormEvent } from 'react';
 import type { CreateProblemReportRequest, ProblemReportCategory, StudentApplicationDetail } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { Notice } from '@/components/admin/filter-fields';
-import { ACTOR_LABEL, ApplicationProgress, ApplicationStatusBadge, formatDate, formatDateTime } from '@/components/student/application-ui';
+import { ACTOR_LABEL, ApplicationProgress, ApplicationStatusBadge, ExpiryNote, deadlineText, formatDate, formatDateTime } from '@/components/student/application-ui';
 import { ApiError } from '@/lib/api';
 import { APPLICATION_STATUS, statusView } from '@/lib/status-map';
 
@@ -137,8 +137,8 @@ function ApplicationRecord({ id, backHref }: { id: string; backHref: string }) {
 
       <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="text-3xl font-semibold">{app.job_title}</h1>
-          <p className="mt-1 text-ink-soft">{app.company_name}</p>
+          <h1 className="text-3xl font-semibold"><Link href={`/jobs/item?id=${encodeURIComponent(app.job_id)}`} className="hover:text-primary hover:underline">{app.job_title}</Link></h1>
+          <p className="mt-1 text-ink-soft"><Link href={`/companies/item?id=${encodeURIComponent(app.company_id)}`} className="hover:text-primary hover:underline">{app.company_name}</Link></p>
         </div>
         <ApplicationStatusBadge status={app.status} academicResult={app.academic_result} />
       </header>
@@ -151,6 +151,7 @@ function ApplicationRecord({ id, backHref }: { id: string; backHref: string }) {
           ADVISOR_APPROVED: 'ขั้นต่อไป บริษัทยืนยันวันเริ่มฝึกงาน',
         }[app.status]}</p>
       )}
+      <ExpiryNote status={app.status} expiresAt={app.expires_at} className="mt-2 text-sm" />
       {(canConfirmOffer || canDeclineOffer) && (
         <section className={`mt-5 rounded-xl bg-tile p-5 text-white ${canConfirmOffer ? '' : 'hidden lg:block'}`}>
           <p className="text-sm text-white/75">ถึงตาคุณ</p>
@@ -216,6 +217,9 @@ function ApplicationRecord({ id, backHref }: { id: string; backHref: string }) {
                 {can('request-termination') && (
                   <button type="button" disabled={busy} onClick={() => { setForm('terminate'); setText(''); setMessage(null); }}
                     className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold hover:bg-surface-muted disabled:opacity-60">ขอยุติการฝึก</button>
+                )}
+                {can('dispute-fail') && app.dispute_deadline && (
+                  <p className="basis-full text-sm text-ink-soft">โต้แย้งผลประเมินได้{deadlineText(app.dispute_deadline).replace(/^(ภายใน|ก่อน)/, ' $1')} — หลังจากนั้นอาจารย์บันทึกผลวิชาได้ทันที</p>
                 )}
                 {can('dispute-fail') && (
                   <button type="button" disabled={busy} onClick={() => { setForm('dispute'); setText(''); setMessage(null); }}
