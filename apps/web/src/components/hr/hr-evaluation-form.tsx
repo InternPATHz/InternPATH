@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ApplicationStatus, HrEvaluateRequest } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import { ApiError } from '@/lib/api';
 
@@ -34,6 +35,7 @@ export function HrEvaluationForm({ applicationId, status, studentLabel, onChange
   onChanged: () => Promise<void> | void;
 }) {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const fieldId = useId();
   const [result, setResult] = useState<'PASS' | 'FAIL' | null>(null);
   const [reason, setReason] = useState('');
@@ -54,7 +56,7 @@ export function HrEvaluationForm({ applicationId, status, studentLabel, onChange
     const question = result === 'PASS'
       ? `ยืนยันประเมิน${who} "ผ่าน"? บันทึกแล้วแก้ไม่ได้`
       : `ยืนยันประเมิน${who} "ไม่ผ่าน"? นักศึกษาโต้แย้งผลได้ภายใน 7 วัน`;
-    if (!window.confirm(question)) return;
+    if (!(await confirm(question))) return;
 
     setBusy(true);
     setMessage(null);

@@ -14,6 +14,7 @@ import { JobResultCard } from '@/components/jobs/job-result-card';
 import { CATEGORIES } from '@/lib/categories';
 import { MAX_SEARCH_TAGS, PAGE_SIZE, listTags, searchJobs } from '@/lib/job-search';
 import type { JobSearchResult } from '@/lib/job-search';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const CATEGORY_IDS = CATEGORIES.map((entry) => entry.id);
 const WORK_MODES: WorkMode[] = ['ONSITE', 'HYBRID', 'REMOTE'];
@@ -97,6 +98,10 @@ export function JobSearchPage() {
     return () => { cancelled = true; };
   }, [key, profileMajor]);
 
+  // พิมพ์แล้วค้นเอง (หน่วงสั้น ๆ) — ทั้งช่องตำแหน่ง/บริษัท และช่องสาขาที่ใช้เทียบ
+  useAutoSearch(text, query.q ?? '', (value) => update({ q: value || undefined }));
+  useAutoSearch(major, query.major ?? '', (value) => update({ major: value || undefined }));
+
   // ให้ช่องข้อความตรงกับ URL เมื่อผู้ใช้กดย้อนกลับ/ล้างตัวกรอง
   useEffect(() => {
     setText(query.q ?? '');
@@ -161,9 +166,6 @@ export function JobSearchPage() {
                 className="w-full rounded-full border border-border bg-surface py-2.5 pl-11 pr-5 text-base outline-none focus:border-primary"
               />
             </label>
-            <button type="submit" className="rounded-full bg-primary px-6 py-2.5 font-semibold text-white hover:bg-primary-hover">
-              ค้นหา
-            </button>
           </form>
 
           {profileMajor && !query.major && (
@@ -179,7 +181,6 @@ export function JobSearchPage() {
               <input type="text" value={major} onChange={(event) => setMajor(event.target.value)}
                 aria-label="สาขาของคุณ" placeholder="เช่น วิทยาการคอมพิวเตอร์"
                 className="min-w-0 rounded-lg border border-border px-3 py-2" />
-              <button type="submit" className="rounded-full border border-primary px-4 py-2 font-semibold text-primary">ใช้สาขานี้</button>
             </form>
           </details>
         </div>

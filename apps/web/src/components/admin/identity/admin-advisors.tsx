@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { AdminAdvisorListItem, Paginated } from '@internpath/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { USER_STATUS_LABEL, labelOf } from '@/lib/status-map';
 import { AdvisorTransfer } from './advisor-transfer';
@@ -13,6 +14,7 @@ const statusOptions: Array<[string, string]> = [['PENDING_APPROVAL', 'รออ�
 
 export function AdminAdvisors() {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const params = useSearchParams();
   const [transfer, setTransfer] = useState(Boolean(params.get('student') || params.get('code')));
   const [status, setStatus] = useState('PENDING_APPROVAL');
@@ -44,7 +46,7 @@ export function AdminAdvisors() {
   async function decide(id: string, action: 'approve' | 'reject') {
     if (action === 'reject' && !reason.trim()) { setError('กรุณาระบุเหตุผลที่ปฏิเสธ'); return; }
     const advisor = result?.data.find((item) => item.id === id);
-    if (!advisor || !window.confirm(`${action === 'approve' ? 'อนุมัติ' : 'ปฏิเสธ'}บัญชี ${advisor.full_name} · ${advisor.email}?`)) return;
+    if (!advisor || !(await confirm(`${action === 'approve' ? 'อนุมัติ' : 'ปฏิเสธ'}บัญชี ${advisor.full_name} · ${advisor.email}?`, { tone: action === 'reject' ? 'danger' : 'primary', confirmLabel: action === 'approve' ? 'อนุมัติ' : 'ปฏิเสธ' }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await request(`/admin/advisors/${id}/actions/${action}`, { method: 'POST', body: action === 'reject' ? { reason: reason.trim() } : {} });

@@ -4,9 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { AdminUserListItem, Paginated } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import { USER_STATUS_LABEL, labelOf } from '@/lib/status-map';
 import { universityLabel } from './use-universities';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 100;
@@ -37,6 +39,7 @@ function failure(cause: unknown, fallback: string) {
  */
 export function AdvisorTransfer() {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const params = useSearchParams();
   const formId = useId();
   const [code, setCode] = useState(params.get('code') ?? '');
@@ -58,20 +61,35 @@ export function AdvisorTransfer() {
     return () => { active = false; };
   }, [request]);
 
+  // ค้นขณะพิมพ์ได้หลายรอบซ้อนกัน — ใช้เฉพาะผลของรอบล่าสุด กันผลเก่ามาทับผลใหม่
+  const latestSearch = useRef(0);
+  const [lastQuery, setLastQuery] = useState('');
   const search = useCallback(async (raw: string, preferId?: string) => {
     const value = raw.trim();
+    const ticket = ++latestSearch.current;
+    setLastQuery(value);
     setError(''); setNotice(''); setTargetId(''); setStudentId('');
-    if (!value) { setMatches(null); setError('กรุณากรอกรหัสนักศึกษา'); return; }
+    if (!value) { setMatches(null); setSearching(false); setError('กรุณากรอกรหัสนักศึกษา'); return; }
     setSearching(true);
     try {
       const rows = await fetchAllUsers(request, { role: 'STUDENT', q: value });
+      if (ticket !== latestSearch.current) return;
       setMatches(rows); setSearchedCode(value);
       const preferred = preferId ? rows.find((row) => row.id === preferId) : undefined;
       if (preferred) setStudentId(preferred.id);
       else if (rows.length === 1) setStudentId(rows[0].id);
-    } catch (cause) { setMatches(null); setError(failure(cause, 'ค้นหานักศึกษาไม่สำเร็จ')); }
-    finally { setSearching(false); }
+    } catch (cause) {
+      if (ticket !== latestSearch.current) return;
+      setMatches(null); setError(failure(cause, 'ค้นหานักศึกษาไม่สำเร็จ'));
+    } finally { if (ticket === latestSearch.current) setSearching(false); }
   }, [request]);
+
+  // พิมพ์แล้วค้นเอง; ลบข้อความจนว่าง = ล้างผลค้นหา (ไม่ขึ้น error)
+  useAutoSearch(code, lastQuery, (value) => {
+    if (value) { void search(value); return; }
+    latestSearch.current += 1;
+    setLastQuery(''); setMatches(null); setSearching(false); setStudentId(''); setTargetId(''); setError('');
+  });
 
   // มาจากปุ่ม "ย้ายอาจารย์" ในหน้าผู้ใช้: ?student=<รหัสบัญชี>&code=<รหัสนักศึกษา>
   // ค้นครั้งเดียว — request เปลี่ยน identity ได้เมื่อ token หมุน ห้ามล้างสิ่งที่ Admin เลือกไว้
@@ -95,7 +113,7 @@ export function AdvisorTransfer() {
   async function move(event: React.FormEvent) {
     event.preventDefault();
     if (!student || !target) { setError('กรุณาเลือกนักศึกษาและอาจารย์คนใหม่'); return; }
-    if (!window.confirm(`ย้าย ${student.full_name} (${student.student_code || student.email}) ไปอยู่กับ ${advisorLabel(target)}?`)) return;
+    if (!(await confirm(`ย้าย ${student.full_name} (${student.student_code || student.email}) ไปอยู่กับ ${advisorLabel(target)}?`, { title: 'ย้ายอาจารย์ที่ปรึกษา', confirmLabel: 'ย้าย' }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await request(`/admin/students/${student.id}/advisor`, { method: 'POST', body: { advisor_id: target.id } });
@@ -115,10 +133,10 @@ export function AdvisorTransfer() {
       <label className="min-w-64 flex-1 text-sm">ชื่อ อีเมล หรือรหัสนักศึกษา
         <input value={code} onChange={(event) => setCode(event.target.value)} maxLength={100} autoComplete="off"
           className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm" /></label>
-      <button disabled={searching} className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">{searching ? 'กำลังค้นหา…' : 'ค้นหา'}</button>
+      {searching && <span role="status" className="pb-2 text-sm text-ink-soft">กำลังค้นหา…</span>}
     </form>
 
-    {matches && !matches.length && <p role="status" className="mt-4 text-sm text-ink-soft">ไม่ผลการค้นหา {searchedCode}</p>}
+    {matches && !matches.length && <p role="status" className="mt-4 text-sm text-ink-soft">ไม่พบผลการค้นหา {searchedCode}</p>}
 
     {matches && matches.length > 1 && <fieldset className="mt-4">
       <legend className="text-sm font-medium">ผลการค้นหา {searchedCode} {matches.length} คน — เลือกคนที่ต้องการย้าย</legend>

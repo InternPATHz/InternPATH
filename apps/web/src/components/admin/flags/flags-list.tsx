@@ -12,6 +12,7 @@ import { Badge, formatDateTime } from '@/components/admin/queue/queue-ui';
 import { ApiError } from '@/lib/api';
 import { CompanyPicker } from '@/components/admin/identity/company-picker';
 import { allPages } from '@/lib/list';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 20;
 const REASON_MAX = 500;
@@ -82,6 +83,7 @@ export function FlagsList() {
   const [newError, setNewError] = useState('');
 
   useEffect(() => { setSearch(filters.q); }, [filters.q]);
+  useAutoSearch(search, filters.q, (value) => update({ q: value }));
 
   useEffect(() => {
     let active = true;
@@ -178,13 +180,12 @@ export function FlagsList() {
               className={`rounded-full border px-3 py-2 text-sm ${filters.active === active ? 'border-primary bg-primary-soft text-primary' : 'border-border'}`}>{label}</button>
           ))}
         </div>
-        <form onSubmit={(event) => { event.preventDefault(); update({ q: search }); }} className="flex items-end gap-2" role="search">
+        <form onSubmit={(event) => { event.preventDefault(); update({ q: search.trim() }); }} className="flex items-end gap-2" role="search">
           <label className="text-sm">
             <span className="mb-1 block text-xs font-medium text-ink-soft">ค้นชื่อบริษัท</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)}
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
               className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </label>
-          <button type="submit" className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-muted">ค้นหา</button>
         </form>
       </div>
 

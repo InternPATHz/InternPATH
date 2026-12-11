@@ -6,6 +6,7 @@ import type {
   AcademicResult, AcademicResultRequest, AdvisorApplicationItem, AdvisorDisputeItem, ApplicationStatus, Paginated,
 } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import {
   ApplicationSummary, type Message, NOTE_MAX, PAGE_SIZE, Pager, failure, inputClass, primaryButton, secondaryButton,
@@ -149,6 +150,7 @@ function DisputeQueue() {
 
 function AcademicResults({ view }: { view: View }) {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const [status, setStatus] = useState<ApplicationStatus>('EVALUATED_PASS');
   const [selectedId, setSelectedId] = useState('');
   const [page, setPage] = useState(1);
@@ -199,7 +201,7 @@ function AcademicResults({ view }: { view: View }) {
     const value = note.trim();
     if (value.length > NOTE_MAX) { setMessage({ tone: 'error', text: `หมายเหตุต้องไม่เกิน ${NOTE_MAX} ตัวอักษร` }); return; }
     if (!result || !allowedResults(app.status).includes(result)) return;
-    if (!window.confirm(`บันทึกผล "${ACADEMIC_LABEL[result]}" ให้ ${app.student_name}?${value ? `\nหมายเหตุ: ${value}` : ''} บันทึกแล้วแก้ไม่ได้`)) return;
+    if (!(await confirm(`บันทึกผล "${ACADEMIC_LABEL[result]}" ให้ ${app.student_name}?${value ? `\nหมายเหตุ: ${value}` : ''} บันทึกแล้วแก้ไม่ได้`, { title: 'บันทึกผลรายวิชา', confirmLabel: 'บันทึกผล' }))) return;
     setBusy(true);
     setMessage(null);
     try {

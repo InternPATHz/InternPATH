@@ -8,8 +8,10 @@ import type {
   AdvisorStudentItem, AdvisorTrainingStudentItem, CreateStudentRequest, CreateStudentResponse, Paginated,
 } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { ApiError } from '@/lib/api';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 20;
 const dateTime = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
@@ -57,12 +59,14 @@ function Field({ id, label, className = '', children }: { id: string; label: str
 export function AdvisorStudents() {
   const fieldId = useId();
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const [form, setForm] = useState(EMPTY_FORM);
   const [formBusy, setFormBusy] = useState(false);
   const [formMessage, setFormMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [reload, setReload] = useState(0);
 
   const [q, setQ] = useState('');
+  const [qText, setQText] = useState('');
   const [yearLevel, setYearLevel] = useState(INTERN_YEAR);
   const [training, setTraining] = useState('');
   // ลิงก์จากกราฟหน้าภาพรวม (`?training_status=`) — อ่านหลัง mount กัน hydration ไม่ตรง
@@ -71,6 +75,8 @@ export function AdvisorStudents() {
     if (value === 'IN_TRAINING' || value === 'COMPLETED') setTraining(value);
   }, []);
   const [page, setPage] = useState(1);
+  // ค้นเองขณะพิมพ์ แต่หน่วงสั้น ๆ ไม่ให้ยิง API ทุกตัวอักษร
+  useAutoSearch(qText, q, (value) => { setQ(value); setPage(1); });
   const [list, setList] = useState<Paginated<AdvisorTrainingStudentItem> | null>(null);
   const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -138,7 +144,7 @@ export function AdvisorStudents() {
   }
 
   const act = useCallback(async (student: AdvisorStudentItem, kind: 'resend' | 'cancel') => {
-    if (!window.confirm(kind === 'resend' ? `ส่งคำเชิญใหม่ให้ ${student.full_name} · ${student.student_code} · ${student.email}? ลิงก์เดิมจะใช้ไม่ได้` : `ยกเลิกบัญชีของ ${student.full_name} · ${student.student_code} · ${student.email}? (ใช้ได้เฉพาะคนที่ยังไม่ตั้งรหัสผ่าน)`)) return;
+    if (!(await confirm(kind === 'resend' ? `ส่งคำเชิญใหม่ให้ ${student.full_name} · ${student.student_code} · ${student.email}? ลิงก์เดิมจะใช้ไม่ได้` : `ยกเลิกบัญชีของ ${student.full_name} · ${student.student_code} · ${student.email}? (ใช้ได้เฉพาะคนที่ยังไม่ตั้งรหัสผ่าน)`, { tone: kind === 'cancel' ? 'danger' : 'primary', confirmLabel: kind === 'resend' ? 'ส่งคำเชิญใหม่' : 'ยกเลิกบัญชี' }))) return;
     setBusyId(student.user_id);
     setPendingMessage(null);
     try {
@@ -152,7 +158,7 @@ export function AdvisorStudents() {
       setReload((key) => key + 1);
     } catch (cause) { setPendingMessage({ tone: 'error', text: failure(cause) }); if (cause instanceof ApiError && cause.code === 'STATE_CONFLICT') setPendingRetry((n) => n + 1); }
     finally { setBusyId(null); }
-  }, [request]);
+  }, [request, confirm]);
 
   const total = list?.meta.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -228,7 +234,7 @@ export function AdvisorStudents() {
         <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
           <div className="text-sm">
             <label htmlFor={`${fieldId}-q`} className="mb-1 block text-xs font-medium text-ink-soft">ค้นหา (ชื่อ รหัส สาขา)</label>
-            <input id={`${fieldId}-q`} type="search" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }}
+            <input id={`${fieldId}-q`} type="search" value={qText} onChange={(event) => setQText(event.target.value)}
               className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </div>
           <FilterSelect label="ชั้นปี" value={yearLevel} onChange={(value) => { setYearLevel(value); setPage(1); }} options={YEAR_OPTIONS} />

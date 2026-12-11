@@ -4,9 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AdminTag, CreateTagRequest, MergeTagRequest, Paginated, UpdateTagRequest } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { Badge } from '@/components/admin/queue/queue-ui';
 import { ApiError } from '@/lib/api';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 50;
 const NAME_MAX = 50;
@@ -22,6 +24,7 @@ function failure(cause: unknown): string {
 /** จัดการ Tag ทักษะกลาง (api-contract §5.4) — HR เลือกจากรายการนี้ตอนสร้างประกาศ */
 export function TagsAdmin() {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const fieldId = useId();
   const [result, setResult] = useState<Paginated<AdminTag> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -30,7 +33,10 @@ export function TagsAdmin() {
   const [reloadKey, setReloadKey] = useState(0);
   const [activeFilter, setActiveFilter] = useState('');
   const [q, setQ] = useState('');
+  const [qText, setQText] = useState('');
   const [page, setPage] = useState(1);
+  // ค้นเองขณะพิมพ์ แต่หน่วงสั้น ๆ ไม่ให้ยิง API ทุกตัวอักษร
+  useAutoSearch(qText, q, (value) => { setQ(value); setPage(1); });
 
   const [newName, setNewName] = useState('');
   const [newError, setNewError] = useState('');
@@ -114,7 +120,7 @@ export function TagsAdmin() {
   /** ลบได้เฉพาะ Tag ที่ไม่มีประกาศใช้ — API ตอบ 409 TAG_IN_USE ถ้ามีประกาศเพิ่มเข้ามาระหว่างนี้ */
   async function remove() {
     if (!editing || editing.job_count > 0) return;
-    if (!window.confirm(`ลบ Tag "${editing.name}" ถาวร? ลบแล้วกู้คืนไม่ได้`)) return;
+    if (!(await confirm(`ลบ Tag "${editing.name}" ถาวร? ลบแล้วกู้คืนไม่ได้`, { title: 'ลบ Tag', tone: 'danger', confirmLabel: 'ลบถาวร' }))) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -134,7 +140,7 @@ export function TagsAdmin() {
   async function merge() {
     const target = mergeOptions.find((tag) => tag.id === mergeInto);
     if (!editing || !target) return;
-    if (!window.confirm(`รวม "${editing.name}" เข้ากับ "${target.name}"? ประกาศ ${editing.job_count} รายการจะย้ายไปใช้ "${target.name}" และ "${editing.name}" จะถูกลบ (ย้อนกลับไม่ได้)`)) return;
+    if (!(await confirm(`รวม "${editing.name}" เข้ากับ "${target.name}"? ประกาศ ${editing.job_count} รายการจะย้ายไปใช้ "${target.name}" และ "${editing.name}" จะถูกลบ (ย้อนกลับไม่ได้)`, { title: 'รวม Tag', tone: 'danger', confirmLabel: 'รวม Tag' }))) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -182,7 +188,7 @@ export function TagsAdmin() {
           options={[['', 'ทั้งหมด'], ['true', 'ใช้งานอยู่'], ['false', 'ปิดใช้งาน']]} />
         <div className="text-sm">
           <label htmlFor={`${fieldId}-q`} className="mb-1 block text-xs font-medium text-ink-soft">ค้นชื่อ</label>
-          <input id={`${fieldId}-q`} type="search" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }}
+          <input id={`${fieldId}-q`} type="search" value={qText} onChange={(event) => setQText(event.target.value)}
             className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
         </div>
       </div>

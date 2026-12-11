@@ -7,6 +7,7 @@ import type { FormEvent } from 'react';
 import { CircleCheck, CircleX } from 'lucide-react';
 import type { HrApplicationDetail, HrJobDetail, HrStartResponse, ResumeUrlResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import { ApplicantHistory, ApplicantProgress, ApplicantTrainingPeriod } from '@/components/hr/applicant-progress';
 import { HrConductReports } from '@/components/hr/hr-conduct-reports';
@@ -54,6 +55,7 @@ export function ApplicantDetail({ applicationId, onChanged }: {
   const Container = applicationId ? 'section' : 'main';
   const Heading = applicationId ? 'h2' : 'h1';
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const [app, setApp] = useState<HrApplicationDetail | null>(null);
   const [loadError, setLoadError] = useState<{ missing: boolean; text: string } | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -126,7 +128,7 @@ export function ApplicantDetail({ applicationId, onChanged }: {
 
   /** ออกใบรับรอง — ไม่มี body; ออกได้ใบเดียวต่อใบสมัคร ตรวจ PASS และฝึกจริง ≥ 30 วันที่เซิร์ฟเวอร์ */
   async function issueCertificate() {
-    if (!window.confirm('ออก E-Certificate ให้นักศึกษาคนนี้? ออกได้เพียงใบเดียวต่อใบสมัคร และถ้าเพิกถอนแล้วจะออกใหม่ไม่ได้')) return;
+    if (!(await confirm('ออก E-Certificate ให้นักศึกษาคนนี้? ออกได้เพียงใบเดียวต่อใบสมัคร และถ้าเพิกถอนแล้วจะออกใหม่ไม่ได้', { title: 'ออก E-Certificate', confirmLabel: 'ออกใบรับรอง' }))) return;
     setBusy(true);
     setMessage(null);
     try {
