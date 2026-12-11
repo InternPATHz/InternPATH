@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Notice } from '@/components/admin/filter-fields';
 import { LIFECYCLE_REASON_MAX, ReasonField } from '@/components/admin/lifecycle/reason-field';
+import { useConfirm } from '@/components/ui/dialog';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -11,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * ฟอร์ม action ของ Admin ที่ต้องระบุเป้าหมายด้วยรหัส (UUID) + เหตุผลบังคับ — API ของ Lifecycle ไม่มีรายการให้เลือกสำหรับ
  * action เหล่านี้ (terminate / reapply-unlock) จึงรับรหัสจากหน้าอื่น (เช่น รายงานปัญหา, ผู้ใช้)
  *
- * ตรวจรูปแบบ UUID และเหตุผลก่อนยิง API • ถาม `window.confirm` ก่อนทำเพราะย้อนกลับไม่ได้
+ * ตรวจรูปแบบ UUID และเหตุผลก่อนยิง API • ถามยืนยันด้วย popup (`useConfirm`) ก่อนทำเพราะย้อนกลับไม่ได้
  * `onSubmit` คืนข้อความสำเร็จ หรือโยน Error ที่มีข้อความสำหรับแสดง
  */
 export function IdActionForm({ title, description, idLabel, reasonLabel, submitLabel, confirmText, initialId = '', targetLabel, onSubmit }: {
@@ -26,6 +27,7 @@ export function IdActionForm({ title, description, idLabel, reasonLabel, submitL
   onSubmit: (id: string, reason: string) => Promise<string>;
 }) {
   const fieldId = useId();
+  const { confirm } = useConfirm();
   const [targetId, setTargetId] = useState(initialId);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,7 @@ export function IdActionForm({ title, description, idLabel, reasonLabel, submitL
     if (!UUID.test(id)) { setError(`${idLabel}ต้องเป็น UUID`); return; }
     if (!text) { setError('กรุณากรอกเหตุผล'); return; }
     if (text.length > LIFECYCLE_REASON_MAX) { setError(`เหตุผลต้องไม่เกิน ${LIFECYCLE_REASON_MAX} ตัวอักษร`); return; }
-    if (!window.confirm(confirmText(id))) return;
+    if (!(await confirm(confirmText(id)))) return;
     setBusy(true);
     try {
       setSuccess(await onSubmit(id, text));

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ConductReportCategory, ConductReportItem, CreateConductReportRequest } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import {
   CONDUCT_CATEGORY_LABEL,
@@ -33,6 +34,7 @@ function failure(cause: unknown): string {
  */
 export function HrConductReports({ applicationId, inProgress }: { applicationId: string; inProgress: boolean }) {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const fieldId = useId();
   const [reports, setReports] = useState<ConductReportItem[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -56,7 +58,7 @@ export function HrConductReports({ applicationId, inProgress }: { applicationId:
     const value = detail.trim();
     if (!category) { setMessage({ tone: 'error', text: 'กรุณาเลือกหมวด' }); return; }
     if (value.length < CONDUCT_DETAIL_MIN) { setMessage({ tone: 'error', text: `กรุณาเล่ารายละเอียดอย่างน้อย ${CONDUCT_DETAIL_MIN} ตัวอักษร` }); return; }
-    if (!window.confirm('ส่งรายงานนี้ถึงอาจารย์ที่ปรึกษาของนักศึกษา? ส่งแล้วแก้ไขไม่ได้')) return;
+    if (!(await confirm('ส่งรายงานนี้ถึงอาจารย์ที่ปรึกษาของนักศึกษา? ส่งแล้วแก้ไขไม่ได้', { title: 'ส่งรายงานถึงอาจารย์', confirmLabel: 'ส่งรายงาน' }))) return;
     setBusy(true);
     setMessage(null);
     try {

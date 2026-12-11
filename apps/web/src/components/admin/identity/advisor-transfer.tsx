@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { AdminUserListItem, Paginated } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import { USER_STATUS_LABEL, labelOf } from '@/lib/status-map';
 import { universityLabel } from './use-universities';
@@ -37,6 +38,7 @@ function failure(cause: unknown, fallback: string) {
  */
 export function AdvisorTransfer() {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const params = useSearchParams();
   const formId = useId();
   const [code, setCode] = useState(params.get('code') ?? '');
@@ -95,7 +97,7 @@ export function AdvisorTransfer() {
   async function move(event: React.FormEvent) {
     event.preventDefault();
     if (!student || !target) { setError('กรุณาเลือกนักศึกษาและอาจารย์คนใหม่'); return; }
-    if (!window.confirm(`ย้าย ${student.full_name} (${student.student_code || student.email}) ไปอยู่กับ ${advisorLabel(target)}?`)) return;
+    if (!(await confirm(`ย้าย ${student.full_name} (${student.student_code || student.email}) ไปอยู่กับ ${advisorLabel(target)}?`, { title: 'ย้ายอาจารย์ที่ปรึกษา', confirmLabel: 'ย้าย' }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await request(`/admin/students/${student.id}/advisor`, { method: 'POST', body: { advisor_id: target.id } });

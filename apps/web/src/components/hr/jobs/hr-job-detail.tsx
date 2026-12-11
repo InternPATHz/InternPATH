@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CompanyMeResponse, HrJobDetail } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import {
   EDITABLE_STATUSES, JobStatusBadge, SUBMITTABLE_STATUSES, WORK_MODE_LABEL, formatDay, jobTitleOf,
@@ -33,6 +34,7 @@ function TextSection({ title, text }: { title: string; text: string | null }) {
 export function HrJobDetail() {
   const id = useSearchParams().get('id') ?? '';
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const api = useMemo(() => hrJobsApi(request), [request]);
   const [job, setJob] = useState<HrJobDetail | null>(null);
   const [loadError, setLoadError] = useState<{ missing: boolean; text: string } | null>(null);
@@ -127,7 +129,7 @@ export function HrJobDetail() {
           </button>
         )}
         {status === 'PUBLISHED' && (
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm('ปิดประกาศนี้? ผู้สมัครใหม่จะสมัครไม่ได้ ส่วนใบสมัครที่มีอยู่ดำเนินต่อ')) void act(() => api.close(job.id), 'ปิดประกาศแล้ว'); }}
+          <button type="button" disabled={busy} onClick={async () => { if ((await confirm('ปิดประกาศนี้? ผู้สมัครใหม่จะสมัครไม่ได้ ส่วนใบสมัครที่มีอยู่ดำเนินต่อ', { title: 'ปิดประกาศ', tone: 'danger', confirmLabel: 'ปิดประกาศ' }))) void act(() => api.close(job.id), 'ปิดประกาศแล้ว'); }}
             className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold hover:bg-surface-muted disabled:opacity-60">ปิดประกาศ</button>
         )}
         {status === 'CLOSED' && (

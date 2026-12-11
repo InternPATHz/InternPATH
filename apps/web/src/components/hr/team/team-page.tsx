@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { CompanyInvitationItem, CompanyMemberItem, Paginated, JobCategory, OwnerTransferPendingResponse, UserMeResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { Notice } from '@/components/admin/filter-fields';
 import { Avatar } from '@/components/ui/avatar';
 import { ApiError } from '@/lib/api';
@@ -45,6 +46,7 @@ function failure(cause: unknown): string {
  */
 export function TeamPage() {
   const { request, user } = useAuth();
+  const { confirm } = useConfirm();
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [members, setMembers] = useState<CompanyMemberItem[]>([]);
@@ -108,12 +110,12 @@ export function TeamPage() {
     }, `ส่งคำเชิญไปที่ ${value} แล้ว (ลิงก์ใช้ได้ครั้งเดียว)`);
   }
 
-  function saveCategories() {
+  async function saveCategories() {
     if (!editing) return;
     if (editing.categories.length === 0) { setMessage({ tone: 'error', text: 'สมาชิกต้องมีอย่างน้อย 1 สายงาน' }); return; }
     const target = editing;
     const member = members.find((person) => person.user_id === target.userId);
-    if (!member || !window.confirm(`บันทึกสายงานให้ ${member.full_name} · ${member.email}?`)) return;
+    if (!member || !(await confirm(`บันทึกสายงานให้ ${member.full_name} · ${member.email}?`))) return;
     void run(async () => {
       await request(`/companies/me/members/${encodeURIComponent(target.userId)}/categories`, { method: 'PUT', body: { categories: target.categories } });
       setEditing(null);
@@ -192,9 +194,9 @@ export function TeamPage() {
                   <div className="flex gap-3">
                     <button type="button" disabled={busy} onClick={() => setEditing({ userId: member.user_id, categories: [...(member.categories ?? [])] })}
                       className="font-medium text-primary hover:underline disabled:opacity-60">กำหนดสายงาน</button>
-                    <button type="button" disabled={busy} onClick={() => { if (window.confirm(`โอนสิทธิ์ Owner ให้ ${member.full_name} · ${member.email}? ผู้รับต้องกดยืนยันก่อนจึงจะมีผล`)) void run(() => request('/companies/me/owner-transfer', { method: 'POST', body: { to_user_id: member.user_id } }), 'ส่งคำขอโอนสิทธิ์แล้ว รอผู้รับยืนยัน'); }}
+                    <button type="button" disabled={busy} onClick={async () => { if ((await confirm(`โอนสิทธิ์ Owner ให้ ${member.full_name} · ${member.email}? ผู้รับต้องกดยืนยันก่อนจึงจะมีผล`, { title: 'โอนสิทธิ์ Owner', confirmLabel: 'โอนสิทธิ์' }))) void run(() => request('/companies/me/owner-transfer', { method: 'POST', body: { to_user_id: member.user_id } }), 'ส่งคำขอโอนสิทธิ์แล้ว รอผู้รับยืนยัน'); }}
                       className="font-medium text-primary hover:underline disabled:opacity-60">โอนสิทธิ์ Owner</button>
-                    <button type="button" disabled={busy} onClick={() => { if (window.confirm(`ลบ ${member.full_name} · ${member.email} ออกจากทีม?`)) void run(() => request(`/companies/me/members/${encodeURIComponent(member.user_id)}`, { method: 'DELETE' }), 'ลบสมาชิกแล้ว'); }}
+                    <button type="button" disabled={busy} onClick={async () => { if ((await confirm(`ลบ ${member.full_name} · ${member.email} ออกจากทีม?`, { title: 'ลบสมาชิก', tone: 'danger', confirmLabel: 'ลบออกจากทีม' }))) void run(() => request(`/companies/me/members/${encodeURIComponent(member.user_id)}`, { method: 'DELETE' }), 'ลบสมาชิกแล้ว'); }}
                       className="font-medium text-danger-text hover:underline disabled:opacity-60">ลบ</button>
                   </div>
                 )}
@@ -212,8 +214,8 @@ export function TeamPage() {
             {invitations.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <span className="min-w-0 break-all text-sm">{item.email} · หมดอายุ {dateFormat.format(new Date(item.expires_at))}</span>
-                <button type="button" disabled={busy} onClick={() => {
-                  if (window.confirm(`ยกเลิกคำเชิญของ ${item.email}? ลิงก์เดิมจะใช้ไม่ได้`)) void run(
+                <button type="button" disabled={busy} onClick={async () => {
+                  if ((await confirm(`ยกเลิกคำเชิญของ ${item.email}? ลิงก์เดิมจะใช้ไม่ได้`, { title: 'ยกเลิกคำเชิญ', tone: 'danger', confirmLabel: 'ยกเลิกคำเชิญ' }))) void run(
                     () => request(`/companies/me/invitations/${encodeURIComponent(item.id)}`, { method: 'DELETE' }), 'ยกเลิกคำเชิญแล้ว',
                   );
                 }} className="text-sm font-medium text-danger-text hover:underline">ยกเลิกคำเชิญ</button>

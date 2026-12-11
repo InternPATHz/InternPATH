@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { AdminJobItem, Paginated } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { CompanyPicker } from '@/components/admin/identity/company-picker';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -226,6 +227,7 @@ const REMOVABLE = ['PUBLISHED', 'PENDING_REVIEW', 'CLOSED'];
  */
 function RemoveJob({ job, onChanged }: { job: AdminJobItem; onChanged: () => void }) {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -233,7 +235,7 @@ function RemoveJob({ job, onChanged }: { job: AdminJobItem; onChanged: () => voi
   if (!REMOVABLE.includes(job.status) || job.report_queue_item_id) return null;
   async function submit() {
     if (!reason.trim()) { setError('กรุณาระบุเหตุผล (บริษัทจะเห็นเหตุผลนี้)'); return; }
-    if (!window.confirm(`ลบประกาศ "${job.job_title ?? job.id}"? ย้อนกลับไม่ได้ — ใบสมัครที่อาจารย์ยังไม่อนุมัติจะถูกยกเลิก`)) return;
+    if (!(await confirm(`ลบประกาศ "${job.job_title ?? job.id}"? ย้อนกลับไม่ได้ — ใบสมัครที่อาจารย์ยังไม่อนุมัติจะถูกยกเลิก`, { title: 'ลบประกาศ', tone: 'danger', confirmLabel: 'ลบประกาศ' }))) return;
     setBusy(true); setError('');
     try {
       await request(`/admin/jobs/${encodeURIComponent(job.id)}/actions/remove`, { method: 'POST', body: { reason: reason.trim() } });

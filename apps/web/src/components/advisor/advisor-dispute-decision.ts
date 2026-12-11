@@ -3,10 +3,12 @@
 import { useRef, useState } from 'react';
 import type { AdvisorDisputeAction, AdvisorDisputeItem } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { failure, type Message } from './advisor-ui';
 
 export function useAdvisorDisputeDecision(onChanged: () => void | Promise<void>) {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const inFlight = useRef(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -17,7 +19,7 @@ export function useAdvisorDisputeDecision(onChanged: () => void | Promise<void>)
     const question = reeval
       ? `ให้บริษัทประเมิน ${item.student_name} ใหม่? (ประเมินซ้ำได้ 1 รอบ)`
       : `ยืนยันผลไม่ผ่านของ ${item.student_name}?`;
-    if (!window.confirm(question)) return;
+    if (!(await confirm(question))) return;
     const note = rawNote.trim();
     if (note.length > 2000) { setMessage({ tone: 'error', text: `หมายเหตุต้องไม่เกิน 2,000 ตัวอักษร` }); return; }
 

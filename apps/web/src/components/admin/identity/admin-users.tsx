@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { AdminUserListItem, Paginated } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
+import { Modal, useConfirm } from '@/components/ui/dialog';
 import { ROLE_LABEL, USER_STATUS_LABEL, labelOf } from '@/lib/status-map';
 import { universityLabel, useUniversityOptions } from './use-universities';
 
@@ -20,6 +21,7 @@ function codeLabel(item: AdminUserListItem): string {
 
 export function AdminUsers() {
   const { request, user } = useAuth();
+  const { confirm } = useConfirm();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
@@ -35,6 +37,8 @@ export function AdminUsers() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  /** ข้อผิดพลาดของการกระทำใน popup — แสดงในกล่อง ไม่ใช่บนหัวหน้า (ผู้ใช้มองไม่เห็นเมื่อ popup เปิดอยู่) */
+  const [dialogError, setDialogError] = useState('');
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -55,14 +59,18 @@ export function AdminUsers() {
 
   async function changeStatus(item: AdminUserListItem) {
     const action = item.status === 'SUSPENDED' ? 'unsuspend' : 'suspend';
-    if (action === 'suspend' && !reason.trim()) { setError('กรุณาระบุเหตุผลที่ระงับบัญชี'); return; }
-    if (!window.confirm(`${action === 'suspend' ? 'ระงับ' : 'ยกเลิกการระงับ'}บัญชี ${item.full_name} · ${item.email}?`)) return;
-    setBusy(true); setError(''); setNotice('');
+    if (action === 'suspend' && !reason.trim()) { setDialogError('กรุณาระบุเหตุผลที่ระงับบัญชี'); return; }
+    const ok = await confirm(`${action === 'suspend' ? 'ระงับ' : 'ยกเลิกการระงับ'}บัญชี ${item.full_name} · ${item.email}?`, {
+      confirmLabel: action === 'suspend' ? 'ระงับบัญชี' : 'ยกเลิกการระงับ',
+      tone: action === 'suspend' ? 'danger' : 'primary',
+    });
+    if (!ok) return;
+    setBusy(true); setDialogError(''); setError(''); setNotice('');
     try {
       await request(`/admin/users/${item.id}/actions/${action}`, { method: 'POST', body: action === 'suspend' ? { reason: reason.trim() } : {} });
       setNotice(action === 'suspend' ? 'ระงับบัญชีแล้ว' : 'ยกเลิกการระงับบัญชีแล้ว');
-      setReason(''); setActionId(null); setReload((value) => value + 1);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'เปลี่ยนสถานะไม่สำเร็จ'); }
+      setReason(''); setActionId(null); setSelectedId(''); setReload((value) => value + 1);
+    } catch (cause) { setDialogError(cause instanceof Error ? cause.message : 'เปลี่ยนสถานะไม่สำเร็จ'); }
     finally { setBusy(false); }
   }
 
@@ -89,11 +97,12 @@ export function AdminUsers() {
           <tbody className="divide-y divide-border">{result.data.map((item) => <tr key={item.id} className={item.id === selectedId ? 'bg-primary-soft' : ''}>
             <th scope="row" className="max-w-xs p-3 [overflow-wrap:anywhere]">{item.full_name}<span className="block font-normal text-ink-soft">{item.email}</span></th>
             <td className="p-3">{labelOf(ROLE_LABEL, item.role)}</td><td className="p-3">{labelOf(USER_STATUS_LABEL, item.status)}</td><td className="p-3">{item.university_name || '—'}</td><td className="p-3 font-mono text-xs">{displayCode(item) || '—'}</td>
-            <td className="p-3"><button aria-label={`จัดการ ${item.full_name} ${item.email}`} onClick={() => { setSelectedId(item.id); setActionId(null); setReason(''); }} className="text-primary">จัดการ</button></td>
+            <td className="p-3"><button aria-label={`จัดการ ${item.full_name} ${item.email}`} onClick={() => { setSelectedId(item.id); setActionId(null); setReason(''); setDialogError(''); }} className="text-primary hover:underline">จัดการ</button></td>
           </tr>)}</tbody>
         </table></div>}
-      {!loading && selected && <section aria-label="รายละเอียดบัญชีที่เลือก" className="mt-4 space-y-3 rounded-xl bg-surface-muted p-4 [overflow-wrap:anywhere]">
-        <h2 className="font-semibold">{selected.full_name}</h2>
+      <Modal open={!loading && !!selected} onClose={() => { setSelectedId(''); setActionId(null); }} title={selected?.full_name ?? ''}>
+      {selected && <section aria-label="รายละเอียดบัญชีที่เลือก" className="space-y-3">
+        {dialogError && <Notice tone="error">{dialogError}</Notice>}
         <p className="text-sm">{selected.email} · {labelOf(ROLE_LABEL, selected.role)} · {labelOf(USER_STATUS_LABEL, selected.status)}</p>
         {(displayCode(selected) || selected.university_name) && <p className="text-xs text-ink-soft">{displayCode(selected) && <>{codeLabel(selected)} <span className="font-mono">{displayCode(selected)}</span></>}{displayCode(selected) && selected.university_name && ' · '}{selected.university_name && <>{universityLabel(selected.university_name)}</>}</p>}
         <div className="flex flex-wrap gap-3 text-sm">
@@ -104,9 +113,10 @@ export function AdminUsers() {
         </div>
         {actionId === selected.id && <form onSubmit={(event) => { event.preventDefault(); void changeStatus(selected); }} className="flex flex-wrap items-end gap-3 text-sm">
           <label>เหตุผลที่ระงับบัญชี<input required maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} className="block rounded-lg border border-border p-2" /></label>
-          <button disabled={busy || !reason.trim()} className="rounded-lg bg-danger px-3 py-2 text-white">ยืนยันการระงับ</button><button type="button" onClick={() => setActionId(null)}>ยกเลิก</button>
+          <button disabled={busy || !reason.trim()} className="rounded-lg bg-danger px-3 py-2 text-white disabled:opacity-50">ระงับบัญชี</button><button type="button" onClick={() => setActionId(null)}>ยกเลิก</button>
         </form>}
       </section>}
+      </Modal>
       {lastPage > 1 && <div className="mt-4 flex items-center justify-end gap-3 text-sm"><button disabled={page <= 1} onClick={() => setPage(page - 1)} className="disabled:opacity-40">ก่อนหน้า</button><span>{page} / {lastPage}</span><button disabled={page >= lastPage} onClick={() => setPage(page + 1)} className="disabled:opacity-40">ถัดไป</button></div>}
     </div>
   </div>;

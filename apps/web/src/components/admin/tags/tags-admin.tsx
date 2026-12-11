@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AdminTag, CreateTagRequest, MergeTagRequest, Paginated, UpdateTagRequest } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { Badge } from '@/components/admin/queue/queue-ui';
 import { ApiError } from '@/lib/api';
@@ -22,6 +23,7 @@ function failure(cause: unknown): string {
 /** จัดการ Tag ทักษะกลาง (api-contract §5.4) — HR เลือกจากรายการนี้ตอนสร้างประกาศ */
 export function TagsAdmin() {
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const fieldId = useId();
   const [result, setResult] = useState<Paginated<AdminTag> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,7 +116,7 @@ export function TagsAdmin() {
   /** ลบได้เฉพาะ Tag ที่ไม่มีประกาศใช้ — API ตอบ 409 TAG_IN_USE ถ้ามีประกาศเพิ่มเข้ามาระหว่างนี้ */
   async function remove() {
     if (!editing || editing.job_count > 0) return;
-    if (!window.confirm(`ลบ Tag "${editing.name}" ถาวร? ลบแล้วกู้คืนไม่ได้`)) return;
+    if (!(await confirm(`ลบ Tag "${editing.name}" ถาวร? ลบแล้วกู้คืนไม่ได้`, { title: 'ลบ Tag', tone: 'danger', confirmLabel: 'ลบถาวร' }))) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -134,7 +136,7 @@ export function TagsAdmin() {
   async function merge() {
     const target = mergeOptions.find((tag) => tag.id === mergeInto);
     if (!editing || !target) return;
-    if (!window.confirm(`รวม "${editing.name}" เข้ากับ "${target.name}"? ประกาศ ${editing.job_count} รายการจะย้ายไปใช้ "${target.name}" และ "${editing.name}" จะถูกลบ (ย้อนกลับไม่ได้)`)) return;
+    if (!(await confirm(`รวม "${editing.name}" เข้ากับ "${target.name}"? ประกาศ ${editing.job_count} รายการจะย้ายไปใช้ "${target.name}" และ "${editing.name}" จะถูกลบ (ย้อนกลับไม่ได้)`, { title: 'รวม Tag', tone: 'danger', confirmLabel: 'รวม Tag' }))) return;
     setBusy(true);
     setNotice('');
     setError('');

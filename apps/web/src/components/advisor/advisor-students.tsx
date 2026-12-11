@@ -8,6 +8,7 @@ import type {
   AdvisorStudentItem, AdvisorTrainingStudentItem, CreateStudentRequest, CreateStudentResponse, Paginated,
 } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
+import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { ApiError } from '@/lib/api';
 
@@ -57,6 +58,7 @@ function Field({ id, label, className = '', children }: { id: string; label: str
 export function AdvisorStudents() {
   const fieldId = useId();
   const { request } = useAuth();
+  const { confirm } = useConfirm();
   const [form, setForm] = useState(EMPTY_FORM);
   const [formBusy, setFormBusy] = useState(false);
   const [formMessage, setFormMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
@@ -138,7 +140,7 @@ export function AdvisorStudents() {
   }
 
   const act = useCallback(async (student: AdvisorStudentItem, kind: 'resend' | 'cancel') => {
-    if (!window.confirm(kind === 'resend' ? `ส่งคำเชิญใหม่ให้ ${student.full_name} · ${student.student_code} · ${student.email}? ลิงก์เดิมจะใช้ไม่ได้` : `ยกเลิกบัญชีของ ${student.full_name} · ${student.student_code} · ${student.email}? (ใช้ได้เฉพาะคนที่ยังไม่ตั้งรหัสผ่าน)`)) return;
+    if (!(await confirm(kind === 'resend' ? `ส่งคำเชิญใหม่ให้ ${student.full_name} · ${student.student_code} · ${student.email}? ลิงก์เดิมจะใช้ไม่ได้` : `ยกเลิกบัญชีของ ${student.full_name} · ${student.student_code} · ${student.email}? (ใช้ได้เฉพาะคนที่ยังไม่ตั้งรหัสผ่าน)`, { tone: kind === 'cancel' ? 'danger' : 'primary', confirmLabel: kind === 'resend' ? 'ส่งคำเชิญใหม่' : 'ยกเลิกบัญชี' }))) return;
     setBusyId(student.user_id);
     setPendingMessage(null);
     try {
@@ -152,7 +154,7 @@ export function AdvisorStudents() {
       setReload((key) => key + 1);
     } catch (cause) { setPendingMessage({ tone: 'error', text: failure(cause) }); if (cause instanceof ApiError && cause.code === 'STATE_CONFLICT') setPendingRetry((n) => n + 1); }
     finally { setBusyId(null); }
-  }, [request]);
+  }, [request, confirm]);
 
   const total = list?.meta.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
