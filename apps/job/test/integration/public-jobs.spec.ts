@@ -369,9 +369,11 @@ describe('Public Job Search and Detail (real PostgreSQL)', function () {
         AND convalidated
     `;
     if (!constraint) throw new Error('Expected the validated Job completeness check');
+    // เส้นตายต้องอยู่ในอนาคตเสมอ (ค่าเริ่มต้นของ seedJob คือ 2026-12-01 — พ้นไปแล้วจะไม่ขึ้นในหน้าค้นหา)
     const job = await seedJob(db.prisma, 'PUBLISHED', {
       companyId: regularCompany,
       jobTitle: title,
+      applicationDeadline: day(28),
     });
     try {
       // Model one pre-constraint row in the disposable test DB. New writes stay protected.
@@ -541,22 +543,26 @@ describe('Public Job Search and Detail (real PostgreSQL)', function () {
       jobTitle: q,
       featured: true,
       publishedAt: day(14),
+      applicationDeadline: day(28),
     });
     const closed = await seedJob(db.prisma, 'CLOSED', {
       companyId,
       jobTitle: q,
       contactNotes: 'private closed fixture',
       publishedAt: day(20),
+      applicationDeadline: day(28),
     });
     const newer = await seedJob(db.prisma, 'PUBLISHED', {
       companyId: regularCompany,
       jobTitle: q,
       publishedAt: day(18),
+      applicationDeadline: day(28),
     });
     const older = await seedJob(db.prisma, 'PUBLISHED', {
       companyId: regularCompany,
       jobTitle: q,
       publishedAt: day(17),
+      applicationDeadline: day(28),
     });
     const expectPage = async (page: number, total: number, expectedIds: string[]) => {
       const result = await list({ q, page, page_size: 1 });
