@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { ApiError } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { JOB_STATUS, statusView } from '@/lib/status-map';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 20;
 const DATE = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' });
@@ -43,6 +44,12 @@ export function AdminJobList() {
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [query, setQuery] = useState<Query>({ ...emptyFilters, page: 1 });
   const [response, setResponse] = useState<Response | null>(null);
+  // พิมพ์แล้วค้นเอง; ตัวกรองสถานะ/บริษัทมีผลทันทีที่เลือก
+  useAutoSearch(filters.q, query.q, (q) => setQuery((current) => ({ ...current, q, page: 1 })));
+  function applyFilter(changes: Partial<Filters>) {
+    setFilters((current) => ({ ...current, ...changes }));
+    setQuery((current) => ({ ...current, ...changes, page: 1 }));
+  }
 
   // ลิงก์ "ดูประกาศของบริษัทนี้" จากหน้าบริษัท/ธง ส่ง ?company_id= มา (static export — อ่านจาก URL ตอน mount)
   useEffect(() => {
@@ -120,16 +127,10 @@ export function AdminJobList() {
           label="สถานะ"
           value={filters.status}
           options={statusOptions}
-          onChange={(status) => setFilters({ ...filters, status })}
+          onChange={(status) => applyFilter({ status })}
         />
         {(filters.q || filters.company_id || filters.status || query.q || query.company_id || query.status) && <button type="button" className="text-sm text-primary" onClick={() => { setFilters(emptyFilters); setQuery({ ...emptyFilters, page: 1 }); }}>ล้างตัวกรอง</button>}
-        <CompanyPicker value={filters.company_id} onChange={(company_id) => setFilters({ ...filters, company_id })} />
-        <button
-          type="submit"
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"
-        >
-          ค้นหา
-        </button>
+        <CompanyPicker value={filters.company_id} onChange={(company_id) => applyFilter({ company_id })} />
       </form>
 
       <div className="mt-4" aria-busy={!current}>

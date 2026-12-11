@@ -12,6 +12,7 @@ import { RatingSummary } from '@/components/ui/rating';
 import { ApiError } from '@/lib/api';
 import { CATEGORIES } from '@/lib/categories';
 import { listCompanies } from '@/lib/directory';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 12;
 
@@ -29,6 +30,7 @@ export function CompanyList() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setText(q), [q]);
+  useAutoSearch(text, q, (value) => update({ q: value || undefined }));
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +76,6 @@ export function CompanyList() {
             <input id="company-q" type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="ค้นหาชื่อบริษัท"
               className="w-full rounded-full border border-border bg-surface px-5 py-2.5 text-base outline-none focus:border-primary" />
           </div>
-          <button type="submit" className="rounded-full bg-primary px-6 py-2.5 font-semibold text-white hover:bg-primary-hover">ค้นหา</button>
         </form>
 
       </div>

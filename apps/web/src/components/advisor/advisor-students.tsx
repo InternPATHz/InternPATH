@@ -11,6 +11,7 @@ import { useAuth } from '@/auth/session';
 import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { ApiError } from '@/lib/api';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 20;
 const dateTime = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
@@ -65,6 +66,7 @@ export function AdvisorStudents() {
   const [reload, setReload] = useState(0);
 
   const [q, setQ] = useState('');
+  const [qText, setQText] = useState('');
   const [yearLevel, setYearLevel] = useState(INTERN_YEAR);
   const [training, setTraining] = useState('');
   // ลิงก์จากกราฟหน้าภาพรวม (`?training_status=`) — อ่านหลัง mount กัน hydration ไม่ตรง
@@ -73,6 +75,8 @@ export function AdvisorStudents() {
     if (value === 'IN_TRAINING' || value === 'COMPLETED') setTraining(value);
   }, []);
   const [page, setPage] = useState(1);
+  // ค้นเองขณะพิมพ์ แต่หน่วงสั้น ๆ ไม่ให้ยิง API ทุกตัวอักษร
+  useAutoSearch(qText, q, (value) => { setQ(value); setPage(1); });
   const [list, setList] = useState<Paginated<AdvisorTrainingStudentItem> | null>(null);
   const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -230,7 +234,7 @@ export function AdvisorStudents() {
         <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
           <div className="text-sm">
             <label htmlFor={`${fieldId}-q`} className="mb-1 block text-xs font-medium text-ink-soft">ค้นหา (ชื่อ รหัส สาขา)</label>
-            <input id={`${fieldId}-q`} type="search" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }}
+            <input id={`${fieldId}-q`} type="search" value={qText} onChange={(event) => setQText(event.target.value)}
               className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           </div>
           <FilterSelect label="ชั้นปี" value={yearLevel} onChange={(value) => { setYearLevel(value); setPage(1); }} options={YEAR_OPTIONS} />

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { allPages } from '@/lib/list';
 import { useSearchParams } from 'next/navigation';
 import type { AdminApplicationActionResponse, AdminUserListItem, Paginated, ReapplyUnlockResponse } from '@internpath/contracts';
 import { useAuth } from '@/auth/session';
 import { IdActionForm } from '@/components/admin/lifecycle/id-action-form';
 import { ApiError } from '@/lib/api';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 function terminateFailure(cause: unknown): Error {
   if (!(cause instanceof ApiError)) return new Error('ยุติการฝึกงานไม่สำเร็จ กรุณาลองใหม่');
@@ -40,15 +41,22 @@ export function ApplicationActions({ mode, onChanged }: { mode: 'unlock' | 'term
   const [chosen, setChosen] = useState<AdminUserListItem | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
-  async function search(event: React.FormEvent) {
-    event.preventDefault();
-    setSearching(true); setError(''); setChosen(null); setMatches(null);
+  // ค้นขณะพิมพ์ — ใช้เฉพาะผลของรอบล่าสุด กันผลเก่ามาทับผลใหม่
+  const latestSearch = useRef(0);
+  const [lastQuery, setLastQuery] = useState('');
+  async function search(raw: string) {
+    const value = raw.trim();
+    const ticket = ++latestSearch.current;
+    setLastQuery(value); setError(''); setChosen(null); setMatches(null);
+    if (!value) { setSearching(false); return; }
+    setSearching(true);
     try {
-      const students = await allPages((page) => request<Paginated<AdminUserListItem>>(`/admin/users?${new URLSearchParams({role:'STUDENT', q:term.trim(), page:String(page), page_size:'100'})}`));
-      setMatches(students);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'ค้นหานักศึกษาไม่สำเร็จ'); }
-    finally { setSearching(false); }
+      const students = await allPages((page) => request<Paginated<AdminUserListItem>>(`/admin/users?${new URLSearchParams({role:'STUDENT', q:value, page:String(page), page_size:'100'})}`));
+      if (ticket === latestSearch.current) setMatches(students);
+    } catch (cause) { if (ticket === latestSearch.current) setError(cause instanceof Error ? cause.message : 'ค้นหานักศึกษาไม่สำเร็จ'); }
+    finally { if (ticket === latestSearch.current) setSearching(false); }
   }
+  useAutoSearch(term, lastQuery, (value) => void search(value));
 
   async function terminate(id: string, reason: string): Promise<string> {
     try {
@@ -74,7 +82,7 @@ export function ApplicationActions({ mode, onChanged }: { mode: 'unlock' | 'term
       <h2 id="application-actions-title" className="text-xl font-semibold">{mode === 'terminate' ? 'ยุติการฝึกงาน' : 'ปลดล็อกสมัครซ้ำ'}</h2>
       <p className="mt-1 text-sm text-ink-soft">ใช้เมื่อพบปัญหาร้ายแรง เช่น บริษัทหลอกลวง ทุกการกระทำบันทึก Audit log และย้อนกลับไม่ได้</p>
       <div className="mt-4 grid max-w-2xl gap-4">
-        {mode === 'unlock' && <div><form onSubmit={search} className="flex items-end gap-2"><label className="grow text-sm">ชื่อ อีเมล หรือรหัสนักศึกษา<input required disabled={searching} value={term} onChange={(e) => { setTerm(e.target.value); setChosen(null); setMatches(null); }} className="mt-1 w-full rounded-lg border border-border p-2" /></label><button disabled={searching || !term.trim()} className="rounded-lg border border-border p-2">ค้นหา</button></form>
+        {mode === 'unlock' && <div><form role="search" onSubmit={(event) => { event.preventDefault(); void search(term); }} className="flex items-end gap-2"><label className="grow text-sm">ชื่อ อีเมล หรือรหัสนักศึกษา<input type="search" value={term} onChange={(e) => setTerm(e.target.value)} className="mt-1 w-full rounded-lg border border-border p-2" /></label>{searching && <span role="status" className="pb-2 text-sm text-ink-soft">กำลังค้นหา…</span>}</form>
           {error && <p role="alert">{error}</p>}{matches && <ul className="mt-2 divide-y divide-border">{!matches.length && <li>ไม่พบนักศึกษา</li>}{matches.map((student) => <li key={student.id}><button className="w-full rounded-lg p-3 text-left text-sm aria-pressed:bg-primary-soft" aria-pressed={chosen?.id === student.id} onClick={() => setChosen(student)}>{student.full_name} · {student.student_code} · {student.email}</button></li>)}</ul>}</div>}
         {mode === 'terminate' && !terminateId && <Link className="text-primary" href="/admin/problem-reports">เลือกรายงานปัญหาเพื่อยุติการฝึกงานของใบสมัครนั้น ›</Link>}
         {mode === 'terminate' && terminateId &&

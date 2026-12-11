@@ -7,6 +7,7 @@ import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { Modal, useConfirm } from '@/components/ui/dialog';
 import { ROLE_LABEL, USER_STATUS_LABEL, labelOf } from '@/lib/status-map';
 import { universityLabel, useUniversityOptions } from './use-universities';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const roles: Array<[string, string]> = [['', 'ทุกบทบาท'], ['STUDENT', 'นักศึกษา'], ['ADVISOR', 'อาจารย์'], ['COMPANY_HR', 'HR'], ['PLATFORM_ADMIN', 'Admin']];
 const statuses: Array<[string, string]> = [['', 'ทุกสถานะ'], ['ACTIVE', 'ใช้งานอยู่'], ['PENDING_EMAIL', 'รอยืนยันอีเมล'], ['PENDING_APPROVAL', 'รออนุมัติ'], ['SUSPENDED', 'ถูกระงับ']];
@@ -29,6 +30,7 @@ export function AdminUsers() {
   const [universityId, setUniversityId] = useState('');
   const universityOptions = useUniversityOptions();
   const [page, setPage] = useState(1);
+  useAutoSearch(search, q, (value) => { setQ(value); setPage(1); });
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<Paginated<AdminUserListItem> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,8 +83,7 @@ export function AdminUsers() {
     {error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success">{notice}</Notice>}
     <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-4">
       <form onSubmit={(event) => { event.preventDefault(); setQ(search.trim()); setPage(1); }} className="flex min-w-64 flex-1 items-end gap-2">
-        <label className="flex-1 text-sm">ชื่อ อีเมล หรือรหัส (นักศึกษา/อาจารย์/เลขทะเบียนบริษัท)<input value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm" /></label>
-        <button className="rounded-lg border border-border px-3 py-2 text-sm">ค้นหา</button>
+        <label className="flex-1 text-sm">ชื่อ อีเมล หรือรหัส (นักศึกษา/อาจารย์/เลขทะเบียนบริษัท)<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm" /></label>
       </form>
       <span className="text-sm text-ink-soft">{result && `พบ ${result.meta.total} บัญชี`}</span>
       {(q || role || status || universityId || search) && <button className="text-sm text-primary" onClick={() => { setQ(''); setSearch(''); setRole(''); setStatus(''); setUniversityId(''); setPage(1); }}>ล้างตัวกรอง</button>}

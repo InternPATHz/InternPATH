@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/ui/dialog';
 import { FilterSelect, Notice } from '@/components/admin/filter-fields';
 import { Badge } from '@/components/admin/queue/queue-ui';
 import { ApiError } from '@/lib/api';
+import { useAutoSearch } from '@/components/search/use-auto-search';
 
 const PAGE_SIZE = 50;
 const NAME_MAX = 50;
@@ -32,7 +33,10 @@ export function TagsAdmin() {
   const [reloadKey, setReloadKey] = useState(0);
   const [activeFilter, setActiveFilter] = useState('');
   const [q, setQ] = useState('');
+  const [qText, setQText] = useState('');
   const [page, setPage] = useState(1);
+  // ค้นเองขณะพิมพ์ แต่หน่วงสั้น ๆ ไม่ให้ยิง API ทุกตัวอักษร
+  useAutoSearch(qText, q, (value) => { setQ(value); setPage(1); });
 
   const [newName, setNewName] = useState('');
   const [newError, setNewError] = useState('');
@@ -184,7 +188,7 @@ export function TagsAdmin() {
           options={[['', 'ทั้งหมด'], ['true', 'ใช้งานอยู่'], ['false', 'ปิดใช้งาน']]} />
         <div className="text-sm">
           <label htmlFor={`${fieldId}-q`} className="mb-1 block text-xs font-medium text-ink-soft">ค้นชื่อ</label>
-          <input id={`${fieldId}-q`} type="search" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }}
+          <input id={`${fieldId}-q`} type="search" value={qText} onChange={(event) => setQText(event.target.value)}
             className="rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
         </div>
       </div>
